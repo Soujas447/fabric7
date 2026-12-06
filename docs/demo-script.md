@@ -12,7 +12,7 @@ whole video under 2:00; the narration runs about 1:50, so the video ends near 1:
 3. Rehearse once: cut **MAREA**, fix it, click **Reset**; then cut Dunant, fix it, click **Reset**. Both fixes
    are stored in incident memory, so the take you record shows the **Memory** line (Dunant's own history)
    and the **Most like** line (the MAREA outage, found by vector search).
-4. Open **Stress** and run it once (about 30 s), so the result is on screen when you get there.
+4. Open **Stress** and run it once (under a minute), so the result is on screen when you get there.
 5. Music, images and anything else in the video must be your own or used with permission; record your
    own voice-over. Upload to YouTube or Vimeo as **public or unlisted** (judges must not need a login).
 

@@ -561,7 +561,7 @@ export function StressPanel() {
           crash half-way through a change. A cascade that keeps cutting whatever the traffic moves onto. Fabric7 runs it all
           on a clone of the Relate store, then audits the books.
         </Lead>
-        <Meta items={[["Scenarios", "6"], ["Takes", "about 30 s"], ["Live store", "untouched"]]} />
+        <Meta items={[["Scenarios", "6"], ["Takes", "under a minute"], ["Live store", "untouched"]]} />
         <Action onClick={start}>Run the stress test</Action>
       </Shell>
     );

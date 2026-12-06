@@ -6,8 +6,30 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PY="$ROOT/backend/.venv/bin/python"
 
+# Check the toolchain first, so a missing or old tool fails here with a clear message.
+SYS_PY=""
+for c in python3.13 python3.12 python3.11 python3.10 python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+    SYS_PY="$c"; break
+  fi
+done
+if [ -z "$SYS_PY" ]; then
+  echo "Fabric7 needs Python 3.10 or newer (found: $(python3 --version 2>&1 || echo none))."
+  echo "  macOS: brew install python@3.12    Ubuntu/Debian: sudo apt install python3 python3-venv"
+  exit 1
+fi
+if ! command -v node >/dev/null 2>&1 || ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)'; then
+  echo "Fabric7 needs Node.js 20.9 or newer (found: $(node --version 2>&1 || echo none)). Get it from https://nodejs.org"
+  exit 1
+fi
+if [ ! -x "$PY" ] && ! "$SYS_PY" -c 'import ensurepip' 2>/dev/null; then
+  echo "Python's venv module is missing. Ubuntu/Debian: sudo apt install python3-venv"
+  exit 1
+fi
+echo "Using $("$SYS_PY" --version) and Node $(node --version)"
+
 echo "1/4  Backend dependencies (Relate is the relate-db package)"
-[ -x "$PY" ] || python3 -m venv "$ROOT/backend/.venv"
+[ -x "$PY" ] || "$SYS_PY" -m venv "$ROOT/backend/.venv"
 "$PY" -m pip install -q -r "$ROOT/backend/requirements.txt"
 
 echo "2/4  Data"

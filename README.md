@@ -34,7 +34,7 @@ You need Python 3.10+ and Node 20+. You do **not** need Docker or a database ser
 embedded in the backend process (`pip install relate-db`).
 
 ```bash
-./start.sh                                               # macOS / Linux
+./start.sh                                               # macOS / Linux (or: bash start.sh)
 powershell -ExecutionPolicy Bypass -File .\start.ps1     # Windows
 ```
 
@@ -75,7 +75,7 @@ The provider follows whichever key is present. If you set both, choose one with
 
 ## How Fabric7 uses Relate
 
-Relate is the only datastore. It holds 166,265 nodes and 260,822 relationships (before any incident is remembered) in a 7 MB directory
+Relate is the only datastore. A fresh store holds 166,264 nodes and 260,802 relationships in a 7 MB directory
 store at `data/store/fabric7`, opened in-process.
 
 | Relate capability | What Fabric7 does with it | Where |

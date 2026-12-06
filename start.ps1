@@ -9,9 +9,34 @@ $backend = Join-Path $root "backend"
 $frontend = Join-Path $root "frontend"
 $py = Join-Path $backend ".venv\Scripts\python.exe"
 
+# Check the toolchain first, so a missing or old tool fails here with a clear message.
+$sysPy = $null
+foreach ($c in @("py -3.13", "py -3.12", "py -3.11", "py -3.10", "python")) {
+    $exe, $arg = $c.Split(" ")
+    if (Get-Command $exe -ErrorAction SilentlyContinue) {
+        & $exe @($arg | Where-Object { $_ }) -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>$null
+        if ($LASTEXITCODE -eq 0) { $sysPy = $c; break }
+    }
+}
+if (-not $sysPy) {
+    Write-Host "Fabric7 needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ (tick 'Add to PATH')."
+    exit 1
+}
+$nodeOk = $false
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)"
+    $nodeOk = ($LASTEXITCODE -eq 0)
+}
+if (-not $nodeOk) {
+    Write-Host "Fabric7 needs Node.js 20.9 or newer. Get it from https://nodejs.org"
+    exit 1
+}
+$pyExe, $pyArg = $sysPy.Split(" ")
+$pyArgs = @($pyArg | Where-Object { $_ })
+
 Write-Host "1/4  Backend dependencies (Relate is the relate-db package)"
 if (-not (Test-Path $py)) {
-    python -m venv (Join-Path $backend ".venv")
+    & $pyExe @pyArgs -m venv (Join-Path $backend ".venv")
     & $py -m pip install -q --upgrade pip
 }
 & $py -m pip install -q -r (Join-Path $backend "requirements.txt")
