@@ -66,3 +66,37 @@ def test_without_fail_fast_a_gemini_failure_is_reported(demo, monkeypatch):
     with pytest.raises(RuntimeError):
         demo.post("/api/agent/run", json={"mode": "llm"})
     assert _tunnels_on("dunant") > 0
+
+
+def test_gemini_agent_completes_a_real_mcp_tool_call(monkeypatch):
+    """The Gemini loop end to end with a scripted model: it calls a real tool over MCP, gets the result
+    back, and finishes. Guards the tool-call path itself, which the fallback tests above stub out."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from google.genai import types
+
+    from mcp_server import gemini_agent as ga
+
+    call = types.FunctionCall(name="trace_severed_blast_radius", args={"cable_id": "dunant"})
+
+    def turn(parts, calls):
+        return SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role="model", parts=parts))],
+                               function_calls=calls)
+
+    turns = [turn([types.Part(function_call=call)], [call]), turn([types.Part.from_text(text="Done.")], [])]
+
+    class Models:
+        async def generate_content(self, **_kw):
+            return turns.pop(0)
+
+    monkeypatch.setattr(ga, "_client", lambda: SimpleNamespace(aio=SimpleNamespace(models=Models())))
+    events = []
+
+    async def emit(kind, payload):
+        events.append(kind)
+
+    result = asyncio.run(ga.run_gemini("dunant", emit, "system"))
+    assert [s["tool"] for s in result["steps"]] == ["trace_severed_blast_radius"]
+    assert "error" not in result["steps"][0]["result"], result["steps"][0]["result"].get("error")
+    assert "agent.tool_result" in events and not turns

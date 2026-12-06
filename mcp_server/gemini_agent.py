@@ -142,12 +142,11 @@ async def run_gemini(cable_id: str, emit: Emit, system_prompt: str) -> dict[str,
                     result = _mcp_result(await session.call_tool(call.name, args))
                 except Exception as exc:  # report bad arguments back to the model instead of failing the run
                     result = {"error": f"{type(exc).__name__}: {exc}"}
-                _count_in_engine_bar(result)
                 await emit("agent.tool_result", {"step": n, "tool": call.name, "result": result, "via": "mcp",
                                                  "tool_wall_ms": round((time.perf_counter() - t0) * 1000, 3)})
                 steps.append({"tool": call.name, "result": result})
                 replies.append(types.Part.from_function_response(name=call.name, response=_slim(result)))
-            contents.append(types.Content(role="tool", parts=replies))
+            contents.append(types.Content(role="user", parts=replies))  # function responses go back as the user turn
 
     detour = next((x["result"] for x in reversed(steps) if x["tool"] == "compute_optimal_optical_detour"), None)
     realloc = next((x["result"] for x in reversed(steps) if x["tool"] == "execute_spectrum_reallocation"), None)

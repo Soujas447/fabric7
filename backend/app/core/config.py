@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Left empty, the provider is picked from whichever key is present.
     llm_provider: str = ""
     anthropic_model: str = "claude-opus-5-5"
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-2.5-flash"  # stable and fast; the 3.x previews were overloaded in Dec 2026
     gemini_api_key: str | None = Field(default=None, validation_alias=AliasChoices("GEMINI_API_KEY",
                                        "GOOGLE_API_KEY", "FABRIC7_GEMINI_API_KEY"))
     anthropic_api_key: str | None = Field(default=None, validation_alias=AliasChoices("ANTHROPIC_API_KEY",

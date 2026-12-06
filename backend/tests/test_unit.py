@@ -76,9 +76,11 @@ def test_generated_cypher_is_cleaned_and_bounded():
 def test_llm_switch_for_a_public_demo():
     from app.core.config import Settings
 
-    assert not Settings(llm_enabled=False, vertex_project_id="p").llm_available  # demo: Gemini off
-    assert not Settings(llm_provider="gemini", vertex_project_id=None).llm_available  # no project, no Gemini
-    assert Settings(llm_provider="gemini", vertex_project_id="p").llm_available
+    # Independent of any key in the developer's backend/.env or environment.
+    clean = dict(_env_file=None, gemini_api_key=None, anthropic_api_key=None)
+    assert not Settings(**clean, llm_enabled=False, vertex_project_id="p").llm_available  # demo: Gemini off
+    assert not Settings(**clean, llm_provider="gemini", vertex_project_id=None).llm_available  # no project, no Gemini
+    assert Settings(**clean, llm_provider="gemini", vertex_project_id="p").llm_available
 
 
 def test_hourly_cap_site_and_visitor_limits(monkeypatch):

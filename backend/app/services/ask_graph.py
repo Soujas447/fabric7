@@ -86,7 +86,9 @@ Cypher statement for Relate (Cypher 25, GQL path patterns). Rules:
 - Read-only: MATCH / OPTIONAL MATCH / WHERE / WITH / UNWIND / RETURN / ORDER BY / LIMIT / SEARCH only.
 - Always end with LIMIT 25 or less.
 - Return human-readable columns (names, codes, numbers) with clear aliases.
-- Use the grounded entities given with the question: they are the exact nodes the question names.
+- Use the grounded entities given with the question: they are the exact nodes the question names. Match them
+  by key, never by name: stations by code ({code: 'VAB'}), cables by id ({id: 'dunant'}). Stored names are
+  long (e.g. 'Virginia Beach, VA, United States'), so {name: 'Virginia Beach'} matches nothing.
 - To find cables at a station use (s:LandingStation)-[:LANDS]->(c:CableSystem). Prefer pure traversals such as
   (s)-[:LANDS]->(c)<-[:CARRIED_BY]-(t)<-[:USES_TUNNEL]-(r)<-[:COORDINATES]-(j) over property joins.
 - Country names are in country_name (e.g. 'United States', 'Ireland').
@@ -191,9 +193,9 @@ def _write(question: str, grounding: dict[str, Any], repair: tuple[str, str] | N
         live = ""
     entities = []
     for st in grounding["stations"]:
-        entities.append(f"station {st['code']} = {st['name']}")
+        entities.append(f"station {{code: '{st['code']}'}} = {st['name']}")
     for c in grounding["cables"]:
-        entities.append(f"cable id '{c['id']}' = {c['name']}")
+        entities.append(f"cable {{id: '{c['id']}'}} = {c['name']}")
     prompt = f"{SCHEMA}\n{live}\n\nGrounded entities: {'; '.join(entities) or 'none found'}\n\nQuestion: {question}"
     if repair:
         prompt += (f"\n\nYour previous statement:\n{repair[0]}\nRelate rejected it with:\n{repair[1]}\n"

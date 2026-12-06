@@ -68,7 +68,7 @@ The Playbook agent, cable cuts, the planet scan and the proof need **no key**. A
 | Provider | Variable in `backend/.env` | Default model | Override |
 |---|---|---|---|
 | Anthropic | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | `FABRIC7_ANTHROPIC_MODEL` |
-| Google | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-3.8-flash` | `FABRIC7_GEMINI_MODEL` |
+| Google | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-2.5-flash` | `FABRIC7_GEMINI_MODEL` |
 
 The provider follows whichever key is present. If you set both, choose one with
 `FABRIC7_LLM_PROVIDER=anthropic|gemini`. Restart the backend after you change `.env`.
