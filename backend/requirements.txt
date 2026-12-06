@@ -1,0 +1,18 @@
+# Fabric7 backend + MCP server (Python 3.11+)
+# The graph database is embedded: relate-db runs Relate in this process. No server, no container.
+relate-db>=1.5,<2
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic-settings>=2.4
+pycountry>=24.6
+# FastMCP lives in the official SDK's 1.x line (2.x renamed it MCPServer)
+mcp>=1.9,<2
+httpx>=0.27
+# Optional language models for the LLM agent and Ask the graph (the Playbook agent needs neither):
+# Claude with ANTHROPIC_API_KEY, Gemini with GEMINI_API_KEY.
+anthropic[mcp]>=1.0
+google-genai>=1.0
+# Embedded SQL engine the live proof compares Relate against (SQLite ships with Python)
+duckdb>=1.1
+# Tests
+pytest

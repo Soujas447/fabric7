@@ -1,0 +1,169 @@
+# Fabric7
+
+**Cross-layer restoration for AI supercomputers, on one embedded Relate graph.**
+
+A training job spans 65,536 GPUs in Ashburn and Dublin and syncs gradients every 45 ms over subsea
+cables. When an anchor drags through one of those cables, every GPU stalls. Fabric7 keeps the whole
+stack in one graph: TeleGeography's real cable map at Layer 1, and the switches, servers, NICs, GPUs,
+NCCL rings and jobs above it at Layer 7. An agent then answers four questions over MCP and fixes the
+outage in about a second:
+
+1. **Who is hurt?** One 11-hop Cypher pattern from the landing station to the GPU and its job.
+2. **Where is a safe detour?** A latency search written in Cypher that excludes the cut cable's
+   shared trench, needs spare capacity on every span and stays inside the jitter budget.
+3. **Can the detour survive one more failure?** An N-1 audit that removes each relay station in turn.
+4. **Move the traffic.** One ACID transaction reserves the spectrum, demotes backup traffic and
+   rebinds the tunnels. Either all of it happens or none of it does.
+
+Every outage is written back as incident memory, and Relate recalls it three ways: by words (a full-text
+index), by likeness (a vector index over impact fingerprints, so a MAREA cut finds the Dunant outage and
+the cable that saved it) and by time (`DATETIME`s and a `DURATION` per incident, aggregated into
+time-to-restore percentiles).
+
+![Fabric7](docs/screenshot.jpg)
+
+## Run it
+
+You need Python 3.10+ and Node 20+. You do **not** need Docker or a database server: Relate is
+embedded in the backend process (`pip install relate-db`).
+
+```bash
+./start.sh                                               # macOS / Linux
+powershell -ExecutionPolicy Bypass -File .\start.ps1     # Windows
+```
+
+The script installs both sides and builds the Relate store, then starts the API on
+http://localhost:8010 and the app on http://localhost:3000. The first run takes a few minutes, with
+about 20 s spent building the store; later runs start in seconds. Both servers listen on localhost
+only, so nothing is exposed to your network.
+
+<details><summary>Manual steps</summary>
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                # optional: add a model key, see below
+uvicorn app.main:app --port 8010                    # builds data/store/fabric7 on first start
+
+cd ../frontend
+npm ci && npm run build && npm start                # http://localhost:3000
+```
+
+Containers: `docker compose up --build`. The store lives in a named volume.
+</details>
+
+### Model keys (bring your own)
+
+The Playbook agent, cable cuts, the planet scan and the proof need **no key**. A key turns on the
+**LLM agent**, where the model chooses the MCP tools itself, and **Ask the graph** (text to Cypher). Put
+**one** key in `backend/.env`; never commit that file.
+
+| Provider | Variable in `backend/.env` | Default model | Override |
+|---|---|---|---|
+| Anthropic | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | `FABRIC7_ANTHROPIC_MODEL` |
+| Google | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-3.8-flash` | `FABRIC7_GEMINI_MODEL` |
+
+The provider follows whichever key is present. If you set both, choose one with
+`FABRIC7_LLM_PROVIDER=anthropic|gemini`. Restart the backend after you change `.env`.
+
+## How Fabric7 uses Relate
+
+Relate is the only datastore. It holds 166,265 nodes and 260,822 relationships (before any incident is remembered) in a 7 MB directory
+store at `data/store/fabric7`, opened in-process.
+
+| Relate capability | What Fabric7 does with it | Where |
+|---|---|---|
+| **Embedded store, one writer** | One engine thread owns the `relate.Database`; every caller queues work to it, so there is never a lock clash. | [backend/app/core/database.py](backend/app/core/database.py) |
+| **Multi-hop Cypher 25 patterns** | Blast radius: `LANDS → CARRIED_BY → TERMINATES_AT → FEEDS ×4 → HAS_NIC → ATTACHED_TO → MEMBER_OF → COORDINATES`, seabed to GPU in one pattern. | [mcp_server/tools/blast_radius.py](mcp_server/tools/blast_radius.py) |
+| **Transactions as an algorithm's scratchpad** | Relate has no algorithm library, so the weighted shortest path is a series of Bellman-Ford rounds in plain Cypher. The rounds write distance and predecessor onto nodes inside a transaction that is **rolled back**, so the working state never reaches the store. Constraints (trench, headroom, banned cables and stations, latency ceiling) apply during the search, not after it. The result matches a textbook Dijkstra exactly. | [backend/app/core/paths.py](backend/app/core/paths.py) |
+| **GQL path selectors** | `ANY SHORTEST (e)-[:OPTICAL_SPAN]->+(core)` decides which stations a cut strands; Ask answers hop-count questions with `SHORTEST`. | [paths.py](backend/app/core/paths.py), [resilience_scan.py](backend/app/services/resilience_scan.py) |
+| **ACID writes with rollback** | Spectrum reallocation is one explicit transaction. If any hop lacks headroom, the whole transaction is rolled back and nothing moves. | [mcp_server/tools/spectrum_allocator.py](mcp_server/tools/spectrum_allocator.py) |
+| **What-if transactions** | The planet scan cuts all 603 cables. Each cut is a transaction that measures the damage (stranded stations, GPUs, transatlantic capacity) and is then rolled back. | [backend/app/services/resilience_scan.py](backend/app/services/resilience_scan.py) |
+| **A store is a directory** | Sandboxes are store clones: flush, copy the directory, then open it on its own engine thread. The scan runs four in parallel; the proof cuts the cable in a clone. | `Engine.clone_to` in [database.py](backend/app/core/database.py) |
+| **Full-text indexes + `SEARCH`** | Incident memory (`incident_notes`) feeds the agent's `recall_incident_memory` tool and the store panel. Ask grounds station and cable names (`station_names`, `cable_names`) before the model writes Cypher. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py), [ask_graph.py](backend/app/services/ask_graph.py) |
+| **Vector index + vector `SEARCH`** | Each incident gets an 8-dimension impact fingerprint, computed **inside Relate with Cypher arithmetic** from where the cable lands (mean of its stations on the unit sphere), its capacity and length, the GPUs frozen and whether gradient sync rode on it. A `VECTOR INDEX` (cosine) over the fingerprints lets a new cut find past outages on *other* cables that hurt the cluster the same way: `SEARCH i IN (VECTOR INDEX incident_fingerprint FOR fingerprint LIMIT …)`. The blast radius reports them, the agent gets a sixth MCP tool, `find_similar_incidents`, and the incident screen shows the closest one. Old incidents are backfilled on start by the same statement. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py), [blast_radius.py](mcp_server/tools/blast_radius.py) |
+| **Temporal types** | Every incident stores `cut_at` and `fixed_at` as `DATETIME`s and `time_to_restore = duration.between(cut_at, fixed_at)` as a `DURATION`. The store panel's median, p90 and mean time to restore are one aggregate: `avg()` and `percentileCont()` over those durations. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py) |
+| **Geospatial points** | Stations carry `point({latitude, longitude})` with a `POINT INDEX`. A cut reports the nearest stations to the fault with `point.distance`. | [import_telegeography.py](backend/app/ingestion/import_telegeography.py), [chaos_engine.py](backend/app/services/chaos_engine.py) |
+| **`EXPLAIN` and `query_type`** | Model-written Cypher is planned first and refused unless Relate classifies it as a pure read (`'r'`). `read_only=True` anywhere in the code is enforced the same way, inside a transaction that is always rolled back. | [ask_graph.py](backend/app/services/ask_graph.py), [database.py](backend/app/core/database.py) |
+| **Introspection** | `CALL dbms.components()`, `SHOW INDEXES`, `node_count()`, `relationship_count()` drive the live store panel (`GET /api/store`). Ask the graph builds its prompt from `CALL db.schema.nodeTypeProperties()` and `db.schema.relTypeProperties()`, so the model always sees the exact labels, properties and types in the store. | [routes.py](backend/app/api/routes.py), [ask_graph.py](backend/app/services/ask_graph.py) |
+| **Segment housekeeping** | Relate writes immutable Parquet segments. At start and shutdown Fabric7 flushes, then deletes the segments the manifest no longer references, so the store stays at its real size. | `Engine.vacuum` in [database.py](backend/app/core/database.py) |
+
+Every statement goes through one function, which classifies it by capability and records Relate's own
+`elapsed_ms`. The bar at the bottom of the app shows that live, and **Under the hood** shows the exact
+Cypher, parameters and engine time for every step.
+
+### MCP
+
+The six tools are served by one FastMCP server:
+
+- `trace_severed_blast_radius`
+- `compute_optimal_optical_detour`
+- `audit_secondary_choke_points`
+- `execute_spectrum_reallocation`
+- `recall_incident_memory` (full-text)
+- `find_similar_incidents` (vector search)
+
+It is reachable three ways:
+
+- **In process**, over the MCP SDK's in-memory transport. Fabric7's own Claude and Gemini agents
+  discover and call the tools through the full protocol this way.
+- **Streamable HTTP** at `http://localhost:8010/mcp` while the backend runs. For example:
+  `claude mcp add --transport http fabric7 http://localhost:8010/mcp`
+- **stdio**, with `python -m mcp_server.server` when the backend is stopped. A Relate store has a
+  single writer, so the standalone server and the backend cannot both open it.
+
+## The four screens
+
+- **Incident**: pick any of the 603 cables, cut it, and let the agent restore it. The globe shows the
+  dark cable and the new route; the panel shows the 11-hop pattern.
+- **Planet scan**: every cable on Earth fails once, ranked three ways: by stranded stations, by lost
+  Atlantic capacity and by frozen GPUs.
+- **Ask**: plain-English questions become read-only Cypher, and the answers light up the globe.
+- **Proof**: Fabric7 clones the store, cuts the chosen cable, and answers the agent's two questions in
+  Relate, SQLite and DuckDB on the same snapshot. All three copies are SHA-256 checked as identical
+  and the answers are compared. Both SQL engines run the same SQL with a 10 s limit. DuckDB is about
+  as fast as Relate on the "who is hurt" joins, but both SQL engines give up on the detour, a
+  recursive CTE with no hop limit. The headline uses the smaller of the two speedups.
+
+## Architecture
+
+```
+frontend/   Next.js 16 + React 19, react-three-fiber globe, zustand; one websocket for live events
+backend/    FastAPI on :8010
+  app/core/database.py      the Relate engine thread, transactions, clones, read-only gate, vacuum
+  app/core/paths.py         latency search and reachability in Cypher
+  app/ingestion/            TeleGeography → topology.json → Relate store; the modelled fabric (Layer 2-7)
+  app/services/             chaos engine, planet scan, live proof, Ask the graph and its eval
+mcp_server/   FastMCP server, the six tools, the Playbook / Claude / Gemini agent runners
+data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store is created in data/store/
+```
+
+## Tests
+
+```bash
+cd backend
+pytest -q              # 163 tests: API end to end, scenarios, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q -m slow      # plus the full 603-cable planet scan
+```
+
+`tests/test_algorithms.py` checks the Cypher latency search, the single-source latency tree,
+reachability and `ANY SHORTEST` against a plain-Python Dijkstra and breadth-first search on the same
+edges. The backend has no graph library besides Relate.
+
+## Data and licences
+
+- **Code:** MIT ([LICENSE](LICENSE)).
+- **Cable and landing-station data:** © TeleGeography, from the
+  [Submarine Cable Map](https://www.submarinecablemap.com), under CC BY-NC-SA 3.0 (see
+  [data/LICENSE-DATA.md](data/LICENSE-DATA.md)).
+- **Modelled:** the AI cluster above the cables (campuses, switches, GPUs, jobs, traffic) and each
+  cable's capacity by era. It is labelled as modelled in the app.
+
+## Use of AI tools
+
+Fabric7 was built with help from AI coding assistants, including Claude Code. They were used for code
+generation, refactoring, writing tests and drafting documentation. Every design decision, number and
+claim in this repository was checked by running the code: the test suite, the live proof and the
+end-to-end runs. At runtime the optional LLM agent and Ask the graph call Claude or Gemini with the
+judge's own key, as described above.

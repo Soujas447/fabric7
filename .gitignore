@@ -1,0 +1,23 @@
+# secrets
+.env
+**/.env
+!**/.env.example
+
+# Python
+.venv/
+**/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Relate store and generated reports (rebuilt on first start)
+data/store/
+data/reports/
+
+*.log
+.DS_Store

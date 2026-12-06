@@ -1,0 +1,33 @@
+# Fabric7 in containers: the API (with its embedded Relate store) and the web app.
+#   docker compose up --build        then open http://localhost:3000
+# Relate runs inside the backend process, so there is no database service. The store lives in the
+# `store` volume and is built from data/graph/topology.json on first start (about 20 s).
+# Model keys are optional (the Playbook agent needs none): put ANTHROPIC_API_KEY or GEMINI_API_KEY in a
+# .env file next to this one, or export them in your shell.
+name: fabric7
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "127.0.0.1:8010:8010"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - store:/app/data/store
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: "http://localhost:8010"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  store:
