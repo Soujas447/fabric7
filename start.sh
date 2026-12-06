@@ -19,7 +19,7 @@ if [ -z "$SYS_PY" ]; then
   exit 1
 fi
 if ! command -v node >/dev/null 2>&1 || ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)'; then
-  echo "Fabric7 needs Node.js 20.9 or newer (found: $(node --version 2>&1 || echo none)). Get it from https://nodejs.org"
+  echo "Fabric7 needs Node.js 20.9 or newer (found: $(command -v node >/dev/null 2>&1 && node --version || echo none)). Get it from https://nodejs.org"
   exit 1
 fi
 if [ ! -x "$PY" ] && ! "$SYS_PY" -c 'import ensurepip' 2>/dev/null; then
@@ -40,7 +40,7 @@ cd "$ROOT/backend"
 
 echo "3/4  Frontend"
 cd "$ROOT/frontend"
-[ -d node_modules ] || npm install --no-audit --no-fund
+[ -d node_modules ] || npm ci --no-audit --no-fund --loglevel=error
 [ -f .next/BUILD_ID ] || npm run build
 
 echo "4/4  Starting servers (Ctrl+C stops both)"

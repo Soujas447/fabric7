@@ -10,24 +10,24 @@ $frontend = Join-Path $root "frontend"
 $py = Join-Path $backend ".venv\Scripts\python.exe"
 
 # Check the toolchain first, so a missing or old tool fails here with a clear message.
+# Probing runs with errors non-fatal: a launcher asked for a version it lacks writes to stderr.
+function Test-Tool([string]$exe, [string[]]$toolArgs) {
+    $ErrorActionPreference = "Continue"
+    if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { return $false }
+    try { & $exe @toolArgs 2>$null | Out-Null; return ($LASTEXITCODE -eq 0) } catch { return $false }
+}
+$pyCheck = "import sys; sys.exit(sys.version_info < (3, 10))"
 $sysPy = $null
 foreach ($c in @("py -3.13", "py -3.12", "py -3.11", "py -3.10", "python")) {
     $exe, $arg = $c.Split(" ")
-    if (Get-Command $exe -ErrorAction SilentlyContinue) {
-        & $exe @($arg | Where-Object { $_ }) -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>$null
-        if ($LASTEXITCODE -eq 0) { $sysPy = $c; break }
-    }
+    if (Test-Tool $exe (@($arg | Where-Object { $_ }) + @("-c", $pyCheck))) { $sysPy = $c; break }
 }
 if (-not $sysPy) {
     Write-Host "Fabric7 needs Python 3.10 or newer. Install it from https://www.python.org/downloads/ (tick 'Add to PATH')."
     exit 1
 }
-$nodeOk = $false
-if (Get-Command node -ErrorAction SilentlyContinue) {
-    node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)"
-    $nodeOk = ($LASTEXITCODE -eq 0)
-}
-if (-not $nodeOk) {
+$nodeCheck = "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)"
+if (-not (Test-Tool "node" @("-e", $nodeCheck))) {
     Write-Host "Fabric7 needs Node.js 20.9 or newer. Get it from https://nodejs.org"
     exit 1
 }
@@ -50,7 +50,7 @@ Pop-Location
 
 Write-Host "3/4  Frontend"
 Push-Location $frontend
-if (-not (Test-Path "node_modules")) { npm install --no-audit --no-fund }
+if (-not (Test-Path "node_modules")) { npm ci --no-audit --no-fund --loglevel=error }
 if (-not (Test-Path ".next\BUILD_ID")) { npm run build }
 Pop-Location
 
