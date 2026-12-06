@@ -4,6 +4,11 @@ The whole change is one Relate transaction: reserve spectrum on every hop, demot
 traffic, and move the tunnels onto the new route. The reservation statement only matches when every
 requested hop exists and has headroom; if it does not, or any later step fails, the transaction is
 rolled back and the store is exactly as it was. Readers never see a half-applied reroute.
+
+Two more guards make it safe under concurrent failures and stale plans: a tunnel that already holds a
+detour gives that reservation back before it takes a new one (no capacity leaks when a detour fails in
+turn), and tunnels that no longer cross severed glass are refused as a stale plan (two operators, or
+a duplicate alarm, never book the same restoration twice).
 The ROADM payload is a simulation (no hardware is driven); its shape follows the
 ITU-T G.694.1 flexible grid (6.25 GHz centre granularity, 12.5 GHz slot width).
 """
@@ -11,7 +16,8 @@ ITU-T G.694.1 flexible grid (6.25 GHz centre granularity, 12.5 GHz slot width).
 from __future__ import annotations
 
 import time
-from typing import Any
+from contextvars import ContextVar
+from typing import Any, Callable
 
 from app.core.database import engine
 
@@ -26,6 +32,29 @@ WITH m.r AS r, m.a AS a, m.b AS b
 SET r.available_capacity_tbps = r.available_capacity_tbps - $allocated_tbps
 RETURN r.span_id AS updated_span, a AS from_code, b AS to_code, r.cable_id AS cable, r.medium AS medium,
        r.length_km AS length_km, r.latency_ms AS latency_ms, r.available_capacity_tbps AS remaining_headroom
+"""
+
+# A tunnel that was already rerouted holds a reservation on its detour. When that detour fails too and
+# the tunnel moves again, the bandwidth it held on the surviving spans of the old detour is given back,
+# in the same transaction, so capacity never leaks across repeated failures.
+HELD = """
+MATCH (t:LogicalTunnel) WHERE t.id IN $tunnel_ids AND t.route_span_ids <> t.baseline_route_span_ids
+UNWIND t.route_span_ids AS sid
+RETURN sid AS span_id, sum(t.required_bandwidth_gbps) / 1000.0 AS tbps
+"""
+# `span_id IN $list` rather than UNWIND + property match: Relate answers it in one pass over the spans.
+RELEASE_PREVIOUS = """
+MATCH ()-[r:OPTICAL_SPAN]->() WHERE r.span_id IN $span_ids
+SET r.available_capacity_tbps = r.available_capacity_tbps + $held[r.span_id]
+RETURN r.span_id AS span_id, $held[r.span_id] AS released_tbps
+"""
+
+# Stale-plan guard: a tunnel is only moved if its current route still crosses severed glass. If another
+# operator (or a duplicate alarm) already restored it, the plan is stale and nothing is booked twice.
+STILL_BROKEN = """
+MATCH (t:LogicalTunnel) WHERE t.id IN $tunnel_ids
+OPTIONAL MATCH ()-[x:SEVERED_SPAN]->() WHERE x.span_id IN t.route_span_ids
+RETURN t.id AS tunnel_id, t.state AS state, count(x) AS severed_spans
 """
 
 DEMOTE_BACKGROUND = """
@@ -92,9 +121,19 @@ def _roadm_payload(rows: list[dict], slice_tbps: float, traffic_class: str) -> d
 
 
 class _Rejected(Exception):
-    def __init__(self, traces: list[dict]) -> None:
-        super().__init__("insufficient headroom")
+    def __init__(self, traces: list[dict], status: str = "REJECTED_INSUFFICIENT_HEADROOM", detail: str = "") -> None:
+        super().__init__(status)
         self.traces = traces
+        self.status = status
+        self.detail = detail
+
+
+# Test hook for the stress harness: called inside the transaction at each stage ("released", "reserved",
+# "rebound"). Raising from it simulates a crash part-way through a reroute. A context variable, so it only
+# ever affects the harness's own calls, never a live restoration running at the same time.
+FAULT_INJECTION: ContextVar[Callable[[str], None] | None] = ContextVar("fault_injection", default=None)
+
+
 
 
 def execute_spectrum_reallocation(
@@ -107,12 +146,37 @@ def execute_spectrum_reallocation(
 
     hops = [{"from": h["from"], "to": h["to"], "cable": h["cable"]} for h in hop_sequence]
     t0 = time.perf_counter()
+    fault = FAULT_INJECTION.get()  # read here: the transaction body runs on the engine thread
+
+    def checkpoint(stage: str) -> None:
+        if fault is not None:
+            fault(stage)
 
     def apply(s) -> dict[str, Any]:
+        traces: list[dict] = []
+        broken: list[dict] = []
+        if tunnel_ids:
+            check = s.run(STILL_BROKEN, {"tunnel_ids": tunnel_ids})
+            traces.append(check.trace("stale_plan_guard"))
+            broken = check.rows
+            held = s.run(HELD, {"tunnel_ids": tunnel_ids})
+            traces.append(held.trace("reservations_held"))
+            if held.rows:  # moving a tunnel that already sits on a detour: give that detour back first
+                release = s.run(RELEASE_PREVIOUS, {"span_ids": [r["span_id"] for r in held.rows],
+                                                   "held": {r["span_id"]: r["tbps"] for r in held.rows}})
+                traces.append(release.trace("release_previous_reservation"))
+            checkpoint("released")
         reserve = s.run(RESERVE, {"allocated_hops": hops, "allocated_tbps": spectrum_slice_tbps})
-        traces = [reserve.trace("reserve_spectrum")]
+        traces.append(reserve.trace("reserve_spectrum"))
         if len(reserve.rows) != len(hops):
             raise _Rejected(traces)
+        if tunnel_ids:
+            healthy = sorted({r["tunnel_id"] for r in broken if r["severed_spans"] == 0}
+                             | (set(tunnel_ids) - {r["tunnel_id"] for r in broken}))
+            if healthy:
+                raise _Rejected(traces, "REJECTED_STALE_PLAN",
+                                f"{', '.join(healthy)} no longer crosses a severed span; another change already restored it")
+        checkpoint("reserved")
         ordered = []
         for h in hops:
             ordered.append(next(r for r in reserve.rows
@@ -133,6 +197,7 @@ def execute_spectrum_reallocation(
             })
             traces.append(rebind.trace("rebind_logical_tunnels"))
             rebound = rebind.rows
+            checkpoint("rebound")
         return {"ordered": ordered, "demoted": [r["demoted_tunnel"] for r in demote.rows], "latency": latency,
                 "rebound": rebound, "traces": traces}
 
@@ -140,7 +205,8 @@ def execute_spectrum_reallocation(
         done = engine().transaction(apply)
     except _Rejected as rej:
         return {
-            "status": "REJECTED_INSUFFICIENT_HEADROOM",
+            "status": rej.status,
+            "detail": rej.detail or "a hop is missing (severed or unknown) or lacks the headroom",
             "transaction": "rolled back",
             "execution_time_ms": round((time.perf_counter() - t0) * 1000, 4),
             "updated_spans": [],

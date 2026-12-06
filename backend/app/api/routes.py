@@ -361,6 +361,46 @@ async def proof_live_run(req: ProofRequest) -> dict[str, Any]:
     return {"accepted": True, "cable_id": cable_id}
 
 
+_stress_stage: dict[str, Any] = {"stage": None}
+
+
+@router.get("/stress")
+def stress_latest() -> dict[str, Any]:
+    from app.services import stress_test
+
+    st = stress_test.state()
+    return {"running": st["running"], "stage": _stress_stage["stage"], "error": st["error"],
+            "report": stress_test.latest()}
+
+
+@router.post("/stress")
+async def stress_run() -> dict[str, Any]:
+    """Concurrent cuts, stale plans, a crash mid-change and a cascade, on a cloned store; then check the books."""
+    from app.services import stress_test
+
+    if stress_test.state()["running"]:
+        raise HTTPException(status_code=409, detail="a stress test is already running")
+    loop = asyncio.get_running_loop()
+
+    def progress(stage: str) -> None:
+        _stress_stage["stage"] = stage
+        asyncio.run_coroutine_threadsafe(bus.publish("stress.progress", {"stage": stage}), loop)
+
+    async def execute() -> None:
+        await bus.publish("stress.started", {})
+        try:
+            report = await asyncio.to_thread(stress_test.start, progress)
+            await bus.publish("stress.complete", {"report": report})
+        except Exception as exc:
+            log.exception("stress test failed")
+            await bus.publish("stress.error", {"error": str(exc)})
+        finally:
+            _stress_stage["stage"] = None
+
+    _background(execute())
+    return {"accepted": True}
+
+
 @router.post("/reset")
 async def reset() -> dict[str, Any]:
     if _agent_lock.locked():
@@ -450,7 +490,24 @@ def tab_queries(tab: str) -> dict[str, Any]:
             q("Who is hurt: SQL", "The same question as joins in SQLite", lp.SQL_IMPACT, "sql"),
             q("Safest detour: SQL", "A recursive CTE: it has to be told how deep to search", lp.SQL_DETOUR, "sql"),
         ]}
-    raise HTTPException(status_code=404, detail="queries are listed for 'scan' and 'proof'")
+    if tab == "stress":
+        from app.services import stress_test as stt
+        from mcp_server.tools import spectrum_allocator as sa
+        return {"tab": "stress", "queries": [
+            q("Clone", "Copy the live store; scenarios run on the copy and reset it between them",
+              "copy data/store/fabric7 -> data/store/scratch/stress-<id>", "command"),
+            q("Stale-plan guard", "Inside the reallocation transaction: is each tunnel still on severed glass?",
+              sa.STILL_BROKEN),
+            q("Give back the old detour", "A tunnel moving again returns what it held, in the same transaction",
+              sa.RELEASE_PREVIOUS),
+            q("Reserve, all or nothing", "Matches only if every hop exists and has headroom", sa.RESERVE),
+            q("Audit: oversubscription", "No span may go below zero headroom", stt.NEGATIVE),
+            q("Audit: ledger, taken", "Capacity taken from each span", stt.TAKEN),
+            q("Audit: ledger, owed", "Bandwidth of the tunnels routed over each span", stt.OWED),
+            q("Audit: hidden outages", "Tunnels still crossing severed glass", stt.ON_DEAD_GLASS),
+            q("Audit: latency budget", "Moved tunnels against baseline + strictest jitter", stt.LATENCY),
+        ]}
+    raise HTTPException(status_code=404, detail="queries are listed for 'scan', 'proof' and 'stress'")
 
 
 @router.get("/scan/latest")

@@ -1,4 +1,4 @@
-import type { CableMeta, FaultCable, Health, LiveProof, MemoryResult, Snapshot, StoreInfo, Tunnel } from "./types";
+import type { CableMeta, FaultCable, Health, LiveProof, MemoryResult, Snapshot, StoreInfo, StressReport, Tunnel } from "./types";
 
 // An empty NEXT_PUBLIC_API_URL means the API is served from the page's own address (behind a proxy).
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
@@ -34,7 +34,7 @@ export const api = {
   latestScan: () => request<{ summary: import("@/store/useMeshStore").ScanSummary | null }>("/api/scan/latest"),
   ask: (question: string) =>
     request<import("@/store/useMeshStore").AskResult>("/api/ask", { method: "POST", body: JSON.stringify({ question }) }),
-  tabQueries: (tab: "scan" | "proof") =>
+  tabQueries: (tab: "scan" | "proof" | "stress") =>
     request<{ tab: string; queries: { name: string; does: string; language: string; text: string }[] }>(`/api/queries/${tab}`),
   engine: () => request<import("@/store/useMeshStore").EngineSnapshot>("/api/engine"),
   reset: () => request<Snapshot>("/api/reset", { method: "POST" }),
@@ -46,6 +46,9 @@ export const api = {
     ),
   runProof: (cable_id?: string) =>
     request<{ accepted: boolean; cable_id: string }>("/api/proof/live", { method: "POST", body: JSON.stringify({ cable_id }) }),
+  stress: () =>
+    request<{ running: boolean; stage: string | null; error: string | null; report: StressReport | null }>("/api/stress"),
+  runStress: () => request<{ accepted: boolean }>("/api/stress", { method: "POST" }),
 };
 
 export function wsUrl() {

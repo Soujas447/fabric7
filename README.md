@@ -20,6 +20,12 @@ index), by likeness (a vector index over impact fingerprints, so a MAREA cut fin
 the cable that saved it) and by time (`DATETIME`s and a `DURATION` per incident, aggregated into
 time-to-restore percentiles).
 
+A clean single cut is the easy case, so the **Stress** screen breaks things on purpose. It cuts four
+cables at the same instant, sends the same alarm to two operators, lets plans go stale before they are
+applied, crashes a change half-way through, and keeps cutting whatever the traffic moves onto. It then
+audits the graph: no span over-reserved, every reservation backed by a tunnel, no outage hidden, and
+latency and trench constraints respected (52 of 52 checks; [details](#stress-operational-realism)).
+
 ![Fabric7](docs/screenshot.jpg)
 
 ## Run it
@@ -78,9 +84,9 @@ store at `data/store/fabric7`, opened in-process.
 | **Multi-hop Cypher 25 patterns** | Blast radius: `LANDS → CARRIED_BY → TERMINATES_AT → FEEDS ×4 → HAS_NIC → ATTACHED_TO → MEMBER_OF → COORDINATES`, seabed to GPU in one pattern. | [mcp_server/tools/blast_radius.py](mcp_server/tools/blast_radius.py) |
 | **Transactions as an algorithm's scratchpad** | Relate has no algorithm library, so the weighted shortest path is a series of Bellman-Ford rounds in plain Cypher. The rounds write distance and predecessor onto nodes inside a transaction that is **rolled back**, so the working state never reaches the store. Constraints (trench, headroom, banned cables and stations, latency ceiling) apply during the search, not after it. The result matches a textbook Dijkstra exactly. | [backend/app/core/paths.py](backend/app/core/paths.py) |
 | **GQL path selectors** | `ANY SHORTEST (e)-[:OPTICAL_SPAN]->+(core)` decides which stations a cut strands; Ask answers hop-count questions with `SHORTEST`. | [paths.py](backend/app/core/paths.py), [resilience_scan.py](backend/app/services/resilience_scan.py) |
-| **ACID writes with rollback** | Spectrum reallocation is one explicit transaction. If any hop lacks headroom, the whole transaction is rolled back and nothing moves. | [mcp_server/tools/spectrum_allocator.py](mcp_server/tools/spectrum_allocator.py) |
+| **ACID writes with rollback** | Spectrum reallocation is one explicit transaction: a stale-plan guard, giving back the tunnel's previous detour, reserving every hop, demoting backup traffic and rebinding tunnels. If any hop is gone or lacks headroom, or the tunnels were already restored by someone else, the whole transaction is rolled back and nothing moves. The Stress screen crashes it half-way on purpose and checks that the store hashes back to exactly where it was. | [mcp_server/tools/spectrum_allocator.py](mcp_server/tools/spectrum_allocator.py) |
 | **What-if transactions** | The planet scan cuts all 603 cables. Each cut is a transaction that measures the damage (stranded stations, GPUs, transatlantic capacity) and is then rolled back. | [backend/app/services/resilience_scan.py](backend/app/services/resilience_scan.py) |
-| **A store is a directory** | Sandboxes are store clones: flush, copy the directory, then open it on its own engine thread. The scan runs four in parallel; the proof cuts the cable in a clone. | `Engine.clone_to` in [database.py](backend/app/core/database.py) |
+| **A store is a directory** | Sandboxes are store clones: flush, copy the directory, then open it on its own engine thread. The scan runs four in parallel; the proof cuts the cable in a clone; the stress test breaks a clone six ways. | `Engine.clone_to` in [database.py](backend/app/core/database.py) |
 | **Full-text indexes + `SEARCH`** | Incident memory (`incident_notes`) feeds the agent's `recall_incident_memory` tool and the store panel. Ask grounds station and cable names (`station_names`, `cable_names`) before the model writes Cypher. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py), [ask_graph.py](backend/app/services/ask_graph.py) |
 | **Vector index + vector `SEARCH`** | Each incident gets an 8-dimension impact fingerprint, computed **inside Relate with Cypher arithmetic** from where the cable lands (mean of its stations on the unit sphere), its capacity and length, the GPUs frozen and whether gradient sync rode on it. A `VECTOR INDEX` (cosine) over the fingerprints lets a new cut find past outages on *other* cables that hurt the cluster the same way: `SEARCH i IN (VECTOR INDEX incident_fingerprint FOR fingerprint LIMIT …)`. The blast radius reports them, the agent gets a sixth MCP tool, `find_similar_incidents`, and the incident screen shows the closest one. Old incidents are backfilled on start by the same statement. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py), [blast_radius.py](mcp_server/tools/blast_radius.py) |
 | **Temporal types** | Every incident stores `cut_at` and `fixed_at` as `DATETIME`s and `time_to_restore = duration.between(cut_at, fixed_at)` as a `DURATION`. The store panel's median, p90 and mean time to restore are one aggregate: `avg()` and `percentileCont()` over those durations. | [mcp_server/tools/memory.py](mcp_server/tools/memory.py) |
@@ -113,7 +119,7 @@ It is reachable three ways:
 - **stdio**, with `python -m mcp_server.server` when the backend is stopped. A Relate store has a
   single writer, so the standalone server and the backend cannot both open it.
 
-## The four screens
+## The five screens
 
 - **Incident**: pick any of the 603 cables, cut it, and let the agent restore it. The globe shows the
   dark cable and the new route; the panel shows the 11-hop pattern.
@@ -125,6 +131,40 @@ It is reachable three ways:
   and the answers are compared. Both SQL engines run the same SQL with a 10 s limit. DuckDB is about
   as fast as Relate on the "who is hurt" joins, but both SQL engines give up on the detour, a
   recursive CTE with no hop limit. The headline uses the smaller of the two speedups.
+- **Stress**: six operational failure scenarios on a cloned store, audited against the graph (below).
+
+## Stress: operational realism
+
+Does restoration stay correct when failures pile up, plans go stale and processes die? The stress test
+(`POST /api/stress`, the **Stress** screen, [stress_test.py](backend/app/services/stress_test.py)) runs
+on a clone of the store, so the live demo is never touched. "Operators" use the agent's real MCP tool
+functions (blast radius, detour, reallocation). Unlike the demo playbook, they restore every traffic
+class and replan when a reallocation is rejected. Several run at once on separate threads.
+
+| Scenario | What happens | What must hold |
+|---|---|---|
+| Four cuts at once | Dunant, MAREA, Amitie and Havfrue/AEC-2 cut in the same instant; four operators plan on the same view, then apply together | every class restored, nothing over-booked |
+| Duplicate alarm | Two operators fix the same Dunant cut at once | applied once; the second is refused as `REJECTED_STALE_PLAN` |
+| Stale capacity | Another tenant takes the headroom between planning and applying | rejected in the transaction, no trace left, replanned |
+| Stale topology | The planned detour is itself cut before it is applied | rejected (hop gone), no trace left, new route avoids both cuts |
+| Crash mid-change | The process dies after reserving spectrum and rebinding tunnels, before commit | store hash identical to before; a retry restores |
+| Cascading failures | Each round cuts every cable the gradient tunnel rides now | rerouted 7 times over 20 cut cables, then refused (best route 81.5 ms against a 50.1 ms budget) and reported down |
+
+After every scenario (and every cascade round) the graph itself is audited:
+- **No oversubscription:** no span below zero headroom.
+- **The ledger balances:** on every span, the capacity taken equals the bandwidth of the tunnels routed over it.
+- **No hidden outage:** the tunnels on severed glass are exactly the ones reported down.
+- **Latency and trench:** every moved tunnel is within its jitter budget, and every detour avoids the failed cable's risk group.
+- **Wiring:** `CARRIED_BY` matches each tunnel's route.
+- **Recovery:** each reset hashes back to the baseline.
+
+The ledger check found a real bug. A tunnel that moved off a detour which had failed in turn kept its
+old reservation, so in the cascade 56 spans ended up over-counted. Reallocation now gives the previous
+detour back in the same transaction, and refuses tunnels that are no longer on severed glass, so a
+duplicate alarm cannot book capacity twice.
+
+What it does not model: optical impairments and ROADM timing (the ROADM payload is simulated),
+telemetry that is wrong rather than late, or more than one cluster pair competing for the ocean.
 
 ## Architecture
 
@@ -134,7 +174,7 @@ backend/    FastAPI on :8010
   app/core/database.py      the Relate engine thread, transactions, clones, read-only gate, vacuum
   app/core/paths.py         latency search and reachability in Cypher
   app/ingestion/            TeleGeography → topology.json → Relate store; the modelled fabric (Layer 2-7)
-  app/services/             chaos engine, planet scan, live proof, Ask the graph and its eval
+  app/services/             chaos engine, planet scan, live proof, stress test, Ask the graph and its eval
 mcp_server/   FastMCP server, the six tools, the Playbook / Claude / Gemini agent runners
 data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store is created in data/store/
 ```
@@ -143,7 +183,7 @@ data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store 
 
 ```bash
 cd backend
-pytest -q              # 163 tests: API end to end, scenarios, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q              # 176 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
 pytest -q -m slow      # plus the full 603-cable planet scan
 ```
 

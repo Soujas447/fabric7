@@ -8,6 +8,7 @@ const MODES: { key: Mode; label: string }[] = [
   { key: "scan", label: "Planet scan" },
   { key: "ask", label: "Ask" },
   { key: "proof", label: "Proof" },
+  { key: "stress", label: "Stress" },
 ];
 
 /** The mark: seven fibres, one of them lit. */

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { vsSql } from "@/lib/types";
+import { vsSql, type StressRound, type StressScenario } from "@/lib/types";
 import { engineBase, useMeshStore, type ScanCard } from "@/store/useMeshStore";
 import CablePicker from "./CablePicker";
 
@@ -464,6 +464,170 @@ export function ProofPanel() {
         tables first ({fmt(r.snapshot.export_ms)}); Relate answers in the store, with transactions.
       </p>
       {picker}
+    </Shell>
+  );
+}
+
+/* ------------------------------------------------------------------ stress */
+
+const STRESS_STAGES = ["Four cuts at once", "Duplicate alarm", "Stale capacity", "Stale topology", "Crash mid-change", "Cascading failures"];
+
+function stressSummary(s: StressScenario): string {
+  if (s.rounds?.length) {
+    const ok = s.rounds.filter((r) => r.status === "APPLIED").length;
+    const last = s.rounds[s.rounds.length - 1];
+    return last.status === "APPLIED" ? `${ok} reroutes` : `${ok} reroutes, then refused`;
+  }
+  const applied = s.actions.filter((a) => a.status === "APPLIED").length;
+  return `${applied} applied · ${s.rejected} blocked`;
+}
+
+function Rounds({ rounds }: { rounds: StressRound[] }) {
+  return (
+    <ol className="mt-3 font-mono text-[11.5px] leading-[18px]">
+      {rounds.map((r) => {
+        const ok = r.status === "APPLIED";
+        return (
+          <li key={r.round} className="grid grid-cols-[22px_1fr_auto] gap-x-3 border-t border-rule py-1.5">
+            <span className="num text-ink-3">{String(r.round).padStart(2, "0")}</span>
+            <span className="min-w-0">
+              <span className="text-fault">✕ {r.cut.join(", ")}</span>
+              <br />
+              <span className={ok ? "text-ink-1" : "text-ink-2"}>{ok ? `→ ${r.via.join(" + ")}` : `→ ${(r.detail ?? r.status).replace(/\d+\.\d{2,}/g, (n) => (+n).toFixed(1))}`}</span>
+            </span>
+            <span className={`num self-end ${ok ? "text-route" : "text-fault"}`}>
+              {ok && r.latency_ms != null ? `${r.latency_ms.toFixed(1)} / ${r.ceiling_ms?.toFixed(1)} ms` : "down, reported"}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function StressPanel() {
+  const st = useMeshStore();
+  const { stress } = st;
+  const r = stress.report;
+  const [open, setOpen] = useState<string | null>("cascade");
+
+  useEffect(() => {
+    if (stress.report || stress.running) return;
+    api.stress().then((s) => {
+      const cur = useMeshStore.getState().stress;
+      if (!cur.report && !cur.running) st.set({ stress: { running: s.running, stage: s.stage, report: s.report, error: s.error } });
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const start = async () => {
+    st.set({ notice: null, stress: { ...stress, running: true, stage: STRESS_STAGES[0], error: null } });
+    try {
+      await api.runStress();
+    } catch (e) {
+      st.set({ notice: (e as Error).message, stress: { ...useMeshStore.getState().stress, running: false, stage: null } });
+    }
+  };
+
+  if (stress.running) {
+    const at = Math.max(0, STRESS_STAGES.indexOf(stress.stage ?? STRESS_STAGES[0]));
+    return (
+      <Shell wide>
+        <Kicker>05 / Stress · running</Kicker>
+        <H1>
+          Breaking it
+          <br />
+          <span className="text-ink-3">on a cloned store</span>
+        </H1>
+        <ol className="mt-8 w-[420px] border-b border-rule font-sans text-[14px]">
+          {STRESS_STAGES.map((label, i) => (
+            <li key={label} className={`flex items-baseline gap-3 border-t border-rule py-2.5 ${i < at ? "text-ink-2" : i === at ? "text-ink" : "text-ink-4"}`}>
+              <span className={`num font-mono text-[10.5px] ${i < at ? "text-route" : ""}`}>{String(i + 1).padStart(2, "0")}</span>
+              <span className={i === at ? "caret" : ""}>{label}</span>
+            </li>
+          ))}
+        </ol>
+      </Shell>
+    );
+  }
+
+  if (!r) {
+    return (
+      <Shell>
+        <Kicker>05 / Stress</Kicker>
+        <H1>When everything goes wrong at once</H1>
+        <Lead>
+          Four cables cut in the same instant. Two operators answering one alarm. A plan that goes stale before it lands. A
+          crash half-way through a change. A cascade that keeps cutting whatever the traffic moves onto. Fabric7 runs it all
+          on a clone of the Relate store, then audits the books.
+        </Lead>
+        <Meta items={[["Scenarios", "6"], ["Takes", "about 30 s"], ["Live store", "untouched"]]} />
+        <Action onClick={start}>Run the stress test</Action>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell wide>
+      <Kicker tone={r.passed ? "" : "text-fault"}>05 / Stress · {r.scenarios.length} scenarios on a cloned store</Kicker>
+      <H1>
+        {r.checks_passed} of {r.checks} checks held
+        <br />
+        <span className="text-ink-3">{r.passed ? "under failures that pile up" : "some did not: see below"}</span>
+      </H1>
+      <Meta items={[
+        ["Changes", r.transactions.toLocaleString()],
+        ["Refused or rolled back", r.rejected.toLocaleString()],
+        ["Took", fmt(r.total_ms)],
+      ]} />
+      <div className="mt-5 max-h-[max(260px,calc(100vh-380px))] max-w-[600px] overflow-y-auto border-b border-rule pr-2">
+        {r.scenarios.map((s) => {
+          const isOpen = open === s.key;
+          return (
+            <div key={s.key} className="border-t border-rule">
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : s.key)}
+                className="group flex w-full items-baseline justify-between gap-4 py-2.5 text-left"
+              >
+                <span className="flex items-baseline gap-3">
+                  <span className={`font-mono text-[11px] ${s.passed ? "text-route" : "text-fault"}`}>{s.passed ? "✓" : "✕"}</span>
+                  <span className="font-sans text-[15px] tracking-[-0.01em] text-ink group-hover:text-route">{s.title}</span>
+                </span>
+                <span className="num shrink-0 font-mono text-[12px] text-ink-2">
+                  {stressSummary(s)} <span className="text-ink-3">{isOpen ? "−" : "+"}</span>
+                </span>
+              </button>
+              {isOpen && (
+                <div className="pb-4 pl-6">
+                  <p className="font-sans text-[13px] leading-[20px] text-ink-1">{s.question}</p>
+                  <ul className="mt-2 font-sans text-[12.5px] leading-[19px] text-ink-2">
+                    {s.story.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                  {s.rounds && <Rounds rounds={s.rounds} />}
+                  <ul className="mt-3 font-mono text-[11.5px] leading-[18px]">
+                    {s.checks.map((c) => (
+                      <li key={c.name} className="flex gap-2" title={c.detail}>
+                        <span className={c.ok ? "text-route" : "text-fault"}>{c.ok ? "✓" : "✕"}</span>
+                        <span className="text-ink-1">{c.name}</span>
+                        <span className="truncate text-ink-3">{c.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex max-w-[600px] items-baseline justify-between gap-6">
+        <p className="font-sans text-[12px] leading-[18px] text-ink-3" title="No span over-reserved, every reservation backed by a tunnel, every outage reported, latency budgets and trenches respected, and each reset hashes back to the baseline.">
+          Audited against the graph, not against what the operators claim.
+        </p>
+        <button type="button" onClick={start} className="shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3 hover:text-route">
+          Run it again →
+        </button>
+      </div>
     </Shell>
   );
 }

@@ -9,7 +9,7 @@ import CuratorsDrawer from "@/components/hud/CuratorsDrawer";
 import Chapter from "@/components/hud/Chapter";
 import { TopBar } from "@/components/hud/Chrome";
 import EngineBar from "@/components/hud/EngineBar";
-import { AskPanel, ProofPanel, ScanPanel } from "@/components/hud/Modes";
+import { AskPanel, ProofPanel, ScanPanel, StressPanel } from "@/components/hud/Modes";
 import GraphLens from "@/components/hud/GraphLens";
 
 const GlobeScene = dynamic(() => import("@/components/canvas/GlobeScene"), { ssr: false });
@@ -22,9 +22,9 @@ function useBootstrap() {
   const setSnapshot = useMeshStore((s) => s.setSnapshot);
 
   useEffect(() => {
-    // Deep link to a screen: /#scan, /#ask, /#proof
+    // Deep link to a screen: /#scan, /#ask, /#proof, /#stress
     const linked = window.location.hash.slice(1);
-    if (linked === "scan" || linked === "ask" || linked === "proof") set({ mode: linked });
+    if (linked === "scan" || linked === "ask" || linked === "proof" || linked === "stress") set({ mode: linked });
   }, [set]);
 
   useEffect(() => {
@@ -140,6 +140,13 @@ function useEventStream() {
           else if (e.type === "proof.progress") set({ proof: { ...cur, running: true, stage: p.stage, cableId: p.cable_id } });
           else if (e.type === "proof.complete") set({ proof: { running: false, stage: null, cableId: p.report.cable_id, report: p.report, error: null } });
           else if (e.type === "proof.error") set({ proof: { ...cur, running: false, stage: null, error: p.error } });
+        } else if (e.type.startsWith("stress.")) {
+          const cur = useMeshStore.getState().stress;
+          const p = e.payload;
+          if (e.type === "stress.started") set({ stress: { ...cur, running: true, stage: null, error: null } });
+          else if (e.type === "stress.progress") set({ stress: { ...cur, running: true, stage: p.stage } });
+          else if (e.type === "stress.complete") set({ stress: { running: false, stage: null, report: p.report, error: null } });
+          else if (e.type === "stress.error") set({ stress: { ...cur, running: false, stage: null, error: p.error }, notice: p.error });
         }
       };
     };
@@ -176,6 +183,7 @@ function ModeView() {
   if (mode === "scan") return <ScanPanel key="scan" />;
   if (mode === "ask") return <AskPanel key="ask" />;
   if (mode === "proof") return <ProofPanel key="proof" />;
+  if (mode === "stress") return <StressPanel key="stress" />;
   return (
     <>
       <Chapter />

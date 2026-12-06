@@ -239,3 +239,23 @@ export function vsSql(r: LiveProof): { x: number; lower: boolean } {
     ? { x: sp.vs_duckdb, lower: sp.vs_duckdb_is_lower_bound }
     : { x: sp.vs_sqlite, lower: sp.vs_sqlite_is_lower_bound };
 }
+
+/* Stress test: concurrent cuts, stale plans, a crash mid-change, a cascade, on a cloned store. */
+export type StressCheck = { name: string; ok: boolean; detail: string };
+export type StressAction = {
+  operator: string; attempt: number; cut: string; traffic_class: string; tunnels: string[]; status: string;
+  detail: string | null; via: string[]; latency_ms: number | null; ceiling_ms: number; required_tbps: number;
+};
+export type StressRound = {
+  round: number; cut: string[]; status: string; via: string[]; latency_ms: number | null; ceiling_ms: number | null;
+  detail: string | null; invariants_held: boolean;
+};
+export type StressScenario = {
+  key: string; title: string; question: string; story: string[]; passed: boolean; checks: StressCheck[];
+  actions: StressAction[]; rounds: StressRound[] | null; ms: number; transactions: number; rejected: number;
+};
+export type StressReport = {
+  passed: boolean; scenarios: StressScenario[]; checks: number; checks_passed: number; transactions: number;
+  rejected: number; clone_ms: number; total_ms: number; finished_at: number; sandbox: string;
+};
+export type StressState = { running: boolean; stage: string | null; report: StressReport | null; error: string | null };

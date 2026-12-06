@@ -11,12 +11,13 @@ import type {
   SpanGeometry,
   Station,
   ProofState,
+  StressState,
   Tunnel,
 } from "@/lib/types";
 
 export type WsEvent = { type: string; ts: number; payload: any };
 
-export type Mode = "incident" | "scan" | "ask" | "proof";
+export type Mode = "incident" | "scan" | "ask" | "proof" | "stress";
 
 export type EngineCapability = {
   key: string;
@@ -133,6 +134,7 @@ type MeshState = {
   drawerOpen: boolean;
   selectedTrace: { step: number; index: number } | null;
   proof: ProofState;
+  stress: StressState;
   notice: string | null;
   /** A calm note about the last run, e.g. that the Playbook finished a fix the model could not. */
   info: string | null;
@@ -179,6 +181,7 @@ export const useMeshStore = create<MeshState>((set, get) => ({
   drawerOpen: false,
   selectedTrace: null,
   proof: { running: false, stage: null, cableId: null, report: null, error: null },
+  stress: { running: false, stage: null, report: null, error: null },
   notice: null,
   info: null,
 

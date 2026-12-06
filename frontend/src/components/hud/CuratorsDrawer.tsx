@@ -287,7 +287,7 @@ function StorePanel() {
 type TabQuery = { name: string; does: string; language: string; text: string };
 
 /** The planet scan's or the proof's queries, as the backend runs them. */
-function TabQueries({ tab }: { tab: "scan" | "proof" }) {
+function TabQueries({ tab }: { tab: "scan" | "proof" | "stress" }) {
   const [queries, setQueries] = useState<TabQuery[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -334,6 +334,7 @@ const SUBTITLE: Record<Mode, string> = {
   scan: "the queries the planet scan runs for every one of the 603 cables",
   ask: "the read-only Cypher the model wrote for your question",
   proof: "the queries each engine runs on the same snapshot",
+  stress: "the guards inside each reallocation, and the audit run after every scenario",
 };
 
 /* ------------------------------------------------------------------ drawer */
