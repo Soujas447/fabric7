@@ -10,7 +10,7 @@ the GPU.**
 |---|---|
 | **Problem** | A cable cut freezes every GPU in a synchronous training job, and the team that sees the cable alarm is not the team that sees the frozen job. |
 | **What Fabric7 does** | It finds who is hurt, picks a detour that avoids the cut's shared trench and fits the latency budget, checks that the detour survives one more failure, then moves the traffic in one ACID transaction. |
-| **Result** | Relate's share of a fix is about 1.5 s. On the same snapshot, Relate finds the detour in well under a second (0.3 to 0.7 s across our runs); SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
+| **Result** | The no-key Playbook agent restores training about 1.5 s after the cut; the Gemini agent takes 20 to 30 s, mostly model thinking. On the same snapshot, Relate finds the detour in well under a second (0.3 to 0.7 s across our runs); SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
 | **Who uses it** | AI infrastructure and network operations teams, SREs, capacity planners, and the AI agents they run (six MCP tools). |
 
 ## Why it matters
