@@ -251,3 +251,19 @@ def test_live_proof_answers_match_on_the_same_snapshot():
     assert r["questions"]["detour"]["agree"]["duckdb"] in (True, None)
     live = run("MATCH ()-[s:SEVERED_SPAN]->() RETURN count(s) AS n", read_only=True).rows[0]["n"]
     assert live == before, "the proof never touches the live graph"
+
+
+def test_ask_without_a_key_runs_the_examples_and_refuses_free_questions(client, monkeypatch):
+    """No model key: the UI examples still answer, from hand-written Cypher through the same read-only gate."""
+    from app.core.config import Settings
+    from app.services.ask_graph import EXAMPLES
+
+    monkeypatch.setattr(Settings, "llm_available", property(lambda self: False))
+    for question in EXAMPLES:
+        r = client.post("/api/ask", json={"question": question})
+        assert r.status_code == 200, (question, r.text)
+        body = r.json()
+        assert body["reference"] is True, question
+        assert body["rows"] or "incidents" in question, question  # a fresh store holds no past incidents
+    r = client.post("/api/ask", json={"question": "Which cable carries the most traffic?"})
+    assert r.status_code == 503 and "model key" in r.json()["detail"]

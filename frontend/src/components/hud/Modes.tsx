@@ -216,24 +216,20 @@ export function AskPanel() {
   };
 
   const cols = result?.columns ?? [];
-  if (st.health?.llm_available === false) {
-    return (
-      <Shell wide>
-        <Kicker>03 / Ask</Kicker>
-        <H1>Ask the graph</H1>
-        <Lead>
-          Ask turns a plain-English question into Cypher, and Relate refuses to run it unless EXPLAIN shows a pure read.
-          It needs a model: add ANTHROPIC_API_KEY or GEMINI_API_KEY to backend/.env and restart the backend.
-        </Lead>
-      </Shell>
-    );
-  }
+  const noKey = st.health?.llm_available === false;
   return (
     <Shell wide>
       {!result && !loading ? (
         <>
           <Kicker>03 / Ask</Kicker>
           <H1>Ask the graph</H1>
+          {noKey && (
+            <Lead>
+              No model key is set, so the examples below run their hand-written Cypher through the same read-only
+              EXPLAIN check. To ask your own questions, add GEMINI_API_KEY or ANTHROPIC_API_KEY to backend/.env and
+              restart the backend.
+            </Lead>
+          )}
         </>
       ) : null}
       <form
@@ -272,6 +268,7 @@ export function AskPanel() {
             ["Relate", `${result.engine_ms?.toFixed(1)} ms`],
             ["Rows", `${result.row_count}${(result.row_count ?? 0) > SHOWN_ROWS ? `, first ${SHOWN_ROWS} shown` : ""}`],
             ["EXPLAIN", result.checked?.query_type === "r" ? "read-only ✓" : "checked"],
+            ...(result.reference ? [["Cypher", "hand-written example, no model key"] as [string, ReactNode]] : []),
             ...(result.schema_types ? [["Schema", `live from Relate, ${result.schema_types} types`] as [string, ReactNode]] : []),
             ...(result.grounding && (result.grounding.stations.length || result.grounding.cables.length)
               ? [["Grounded", [...result.grounding.stations.map((x) => x.code), ...result.grounding.cables.map((x) => x.name)].join(", ")] as [string, ReactNode]]

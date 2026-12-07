@@ -13,6 +13,9 @@ The pipeline, every step of it on Relate:
    that fails to plan goes back to the model once, with Relate's own error message, for a repair.
 4. Run. The checked statement runs; results are capped, and the station codes and cable ids found in
    them are returned so the UI can light them up on the globe.
+
+Without a model key, the example questions (and the eval's questions) still run: each has a hand-written
+reference statement, which goes through the same EXPLAIN check and is labelled as such, never as model output.
 """
 
 from __future__ import annotations
@@ -203,11 +206,42 @@ def _write(question: str, grounding: dict[str, Any], repair: tuple[str, str] | N
     return _clean(complete(INSTRUCTIONS, prompt))
 
 
-def ask(question: str) -> dict[str, Any]:
+# Hand-written Cypher for the Ask screen's example questions, so they work without a model key.
+EXAMPLES = {
+    "Which training jobs depend on cables landing at Virginia Beach?": """
+        MATCH (s:LandingStation {code: 'VAB'})-[:LANDS]->(c:CableSystem)<-[:CARRIED_BY]-(:LogicalTunnel)
+              <-[:USES_TUNNEL]-(:NCCL_Ring)<-[:COORDINATES]-(j:TrainingJob)
+        RETURN DISTINCT j.id AS job_id, j.name AS job_name, j.gpu_count AS gpus, c.name AS cable_name
+        ORDER BY job_id, cable_name LIMIT 25""",
+    "Which five landing stations are closest to Virginia Beach, in km?": """
+        MATCH (v:LandingStation {code: 'VAB'}), (s:LandingStation)
+        WHERE s <> v AND s.kind = 'LANDING_STATION'
+        WITH s, point.distance(v.location, s.location) / 1000.0 AS km ORDER BY km LIMIT 5
+        RETURN s.code AS code, s.name AS name, round(km) AS km""",
+    "Which past incidents mention Dunant, and which cables took the traffic?": """
+        MATCH (i:Incident) SEARCH i IN (FULLTEXT INDEX incident_notes FOR 'dunant' LIMIT 25) SCORE AS score
+        OPTIONAL MATCH (i)-[:REROUTED_VIA]->(c:CableSystem)
+        RETURN i.id AS incident, i.summary AS summary, collect(DISTINCT c.name) AS rerouted_via, score
+        ORDER BY score DESC LIMIT 25""",
+}
+
+
+def reference_cypher(question: str) -> str | None:
+    """The hand-written statement for a known question (the screen's examples, then the eval's), if any."""
+    q = question.strip()
+    if q in EXAMPLES:
+        return EXAMPLES[q]
+    from app.services.ask_eval import CASES
+
+    return next((c.gold for c in CASES if c.question == q), None)
+
+
+def ask(question: str, *, reference: str | None = None) -> dict[str, Any]:
+    """With `reference`, that hand-written statement is used instead of asking a model."""
     s = get_settings()
     t0 = time.perf_counter()
     grounding = ground(question)
-    cypher = _write(question, grounding)
+    cypher = _clean(reference) if reference else _write(question, grounding)
     repaired = False
     try:
         checked = check(cypher)
@@ -215,6 +249,8 @@ def ask(question: str) -> dict[str, Any]:
         return {"question": question, "cypher": cypher, "error": str(exc), "grounding": grounding,
                 "llm_ms": round((time.perf_counter() - t0) * 1000, 1)}
     except Exception as exc:  # did not plan: one repair round with Relate's own message
+        if reference:
+            return {"question": question, "cypher": cypher, "error": str(exc), "grounding": grounding}
         cypher = _write(question, grounding, repair=(cypher, str(exc)))
         repaired = True
         try:
@@ -267,7 +303,8 @@ def ask(question: str) -> dict[str, Any]:
         "row_count": len(res.rows),
         "engine_ms": round(res.engine_ms, 3),
         "llm_ms": round(llm_ms, 1),
-        "model": s.model_name,
+        "model": "reference query (no model key)" if reference else s.model_name,
+        "reference": bool(reference),
         "grounding": grounding,
         "checked": {**checked, "repaired": repaired},
         "schema_types": len(_live_schema["text"].splitlines()) - 1 if _live_schema["text"] else 0,

@@ -442,7 +442,13 @@ async def ask_graph(req: AskRequest, request: Request) -> dict[str, Any]:
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="empty question")
     if not get_settings().llm_available:
-        raise HTTPException(status_code=503, detail="Ask the graph needs a model key (GEMINI_API_KEY or ANTHROPIC_API_KEY)")
+        from app.services.ask_graph import reference_cypher
+
+        if ref := reference_cypher(req.question):  # no key: the examples run their hand-written Cypher
+            return await asyncio.to_thread(ask, req.question.strip(), reference=ref)
+        raise HTTPException(status_code=503, detail=(
+            "Your own questions need a model key (GEMINI_API_KEY or ANTHROPIC_API_KEY in backend/.env); "
+            "without one, pick an example"))
     if hit := _ask_cap.take(visitor_of(request)):
         raise HTTPException(status_code=429, detail=(
             "Ask the graph has reached this demo's hourly limit; try again later" if hit == "site" else

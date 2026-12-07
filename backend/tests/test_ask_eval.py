@@ -25,6 +25,10 @@ def memory():
             c.post("/api/chaos/anchor-drag", json={"cable_id": "dunant"})
             c.post("/api/agent/run", json={"mode": "playbook"})
             c.post("/api/reset")
+        if run("MATCH (c:CableSystem) WHERE c.scan_risk IS NOT NULL RETURN count(c) AS n", track=False).rows[0]["n"] == 0:
+            from app.services.resilience_scan import run_scan
+
+            run_scan()  # the planet-scan question needs one scan; a fresh store has none yet
 
 
 def test_eval_covers_every_kind_of_question():

@@ -92,6 +92,7 @@ export type AskResult = {
   /** The EXPLAIN gate: Relate's own classification of the statement ('r' = pure read). */
   checked?: { query_type: string; engine_ms: number; repaired: boolean };
   schema_types?: number;
+  reference?: boolean;
 };
 
 type MeshState = {
