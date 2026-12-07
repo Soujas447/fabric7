@@ -92,7 +92,7 @@ function AgentPicker() {
 }
 
 const fmtAgentMs = (ms: unknown) =>
-  typeof ms === "number" ? (ms >= 2000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`) : null;
+  typeof ms === "number" ? (ms >= 2000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`) : null; // keep the unit with its number
 
 /**
  * Incident memory, recalled two ways from the Relate store: this cable's own failures (a graph hop), and
@@ -106,7 +106,7 @@ function Memory({ history, precedents, cable }: { history: any; precedents?: Pre
   const ms = fmtAgentMs(last?.agent_ms);
   const likeMs = fmtAgentMs(like?.agent_ms);
   return (
-    <div className="mt-4 max-w-[480px] space-y-1.5 border-l border-route/60 pl-3 font-sans text-[13px] leading-[20px] text-ink-2">
+    <div className="mt-4 max-w-[520px] space-y-1.5 border-l border-route/60 pl-3 font-sans text-[13px] leading-[20px] text-ink-2">
       {history?.failures ? (
         <p>
           <span className="label mr-2 text-route">Memory</span>

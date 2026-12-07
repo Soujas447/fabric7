@@ -4,7 +4,7 @@
 not after the repair ship arrives. Every step runs on one embedded Relate graph, from the seabed up to
 the GPU.**
 
-[2-minute video](https://youtu.be/kLghT_n9dkA) · [run it in one command](#run-it) · [no key needed for the tour](#a-three-minute-tour-no-key-needed)
+[2-minute video](https://youtu.be/gPQ6vGTeX0Q) · [run it in one command](#run-it) · [no key needed for the tour](#a-three-minute-tour-no-key-needed)
 
 | | |
 |---|---|
