@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
+
+import pytest
 
 from app.core.telemetry import CAPABILITIES, classify
 from app.ingestion.geo import haversine_km, project_on_segment
@@ -95,3 +98,39 @@ def test_hourly_cap_site_and_visitor_limits(monkeypatch):
     monkeypatch.setattr(limits.time, "time", lambda: now + limits.WINDOW_S + 1)
     assert cap.take("a") is None               # an hour later the window has moved on
     assert limits.HourlyCap(0, 0).take("x") is None  # 0 = no limit (local runs)
+
+
+def test_first_start_copies_the_committed_snapshot(tmp_path):
+    """A ready store ships in the repo: first start copies it into place, and never touches it again."""
+    from app.core.database import _seed_from_snapshot
+
+    snap, store = tmp_path / "snapshot", tmp_path / "store" / "fabric7"
+    (snap / "nodes").mkdir(parents=True)
+    (snap / "manifest.json").write_text("{}", encoding="utf-8")
+    (snap / "nodes" / "part.parquet").write_bytes(b"x")
+
+    assert _seed_from_snapshot(store, snap) is True
+    assert (store / "manifest.json").exists() and (store / "nodes" / "part.parquet").exists()
+
+    (store / "manifest.json").write_text('{"changed": true}', encoding="utf-8")
+    assert _seed_from_snapshot(store, snap) is False  # an existing store is never overwritten
+    assert "changed" in (store / "manifest.json").read_text(encoding="utf-8")
+    assert _seed_from_snapshot(tmp_path / "other", tmp_path / "missing") is False  # no snapshot: build instead
+
+
+def test_committed_snapshot_is_a_clean_store():
+    """The snapshot in the repo opens with Relate and holds the full graph with no incidents."""
+    import shutil
+    import tempfile
+
+    import relate
+
+    from app.core.config import get_settings
+
+    snap = get_settings().snapshot_path
+    if not (snap / "manifest.json").exists():
+        pytest.skip("no committed snapshot")
+    copy = Path(tempfile.mkdtemp()) / "fabric7"
+    shutil.copytree(snap, copy)
+    db = relate.Database(str(copy))
+    assert (db.node_count(), db.relationship_count()) == (166264, 260802)

@@ -4,3 +4,6 @@
 *.ps1 text eol=crlf
 *.jpg binary
 *.png binary
+
+# The Relate store snapshot is stored byte for byte: no line-ending conversion.
+data/snapshot/** -text

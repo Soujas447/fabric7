@@ -38,10 +38,49 @@ embedded in the backend process (`pip install relate-db`).
 powershell -ExecutionPolicy Bypass -File .\start.ps1     # Windows
 ```
 
-The script installs both sides and builds the Relate store, then starts the API on
-http://localhost:8010 and the app on http://localhost:3000. The first run takes a few minutes, with
-about 20 s spent building the store; later runs start in seconds. Both servers listen on localhost
-only, so nothing is exposed to your network.
+The script installs both sides, then starts the API on http://localhost:8010 and the app on
+http://localhost:3000. The graph is ready at once: the repo ships a clean Relate store in
+`data/snapshot/fabric7` (6 MB, 166,264 nodes, 260,802 relationships), and the first start copies it to
+`data/store/fabric7`, so the snapshot itself is never written to. The first run still takes a few minutes
+for the Python and Node packages; later runs start in seconds. Both servers listen on localhost only, so
+nothing is exposed to your network.
+
+### A three-minute tour (no key needed)
+
+1. **Incident**: press **Cut Dunant**. The panel shows the 65,536 stalled GPUs and the cost so far. A fresh
+   store has no history, so memory appears from the second outage on: after a MAREA fix, a Dunant cut
+   finds that outage as the closest match (vector search), and repeat cuts recall the cable's own past
+   (full-text).
+2. Under **Agent**, choose **Playbook** (or the LLM agent if you added a key) and press **Restore
+   training**. Then open **Under the hood** at the bottom right: every Cypher statement, its parameters
+   and Relate's own engine time.
+3. **Stress**: press **Run the stress test** (under a minute). Open any scenario to see what was cut, what
+   was refused and why, and the invariants checked on the graph afterwards.
+4. **Proof**: press **Prove it on this cut** for the same questions in Relate, SQLite and DuckDB on one
+   hash-checked snapshot.
+5. **Planet scan**: press **Run the planet scan** to cut all 603 cables one at a time in rolled-back
+   transactions. **Ask** needs a model key.
+
+### Look at the graph without starting the app
+
+The snapshot is a plain Relate directory store, so `pip install relate-db` is enough to query it:
+
+```python
+import shutil, tempfile, relate
+
+store = shutil.copytree("data/snapshot/fabric7", tempfile.mkdtemp() + "/fabric7")  # a copy keeps the snapshot pristine
+db = relate.Database(store)
+print(db.node_count(), "nodes,", db.relationship_count(), "relationships")
+res = db.execute("""
+    MATCH (c:CableSystem {id: 'dunant'})<-[:CARRIED_BY]-(t:LogicalTunnel)
+          <-[:USES_TUNNEL]-(:NCCL_Ring)<-[:COORDINATES]-(j:TrainingJob)
+    RETURN DISTINCT j.name AS job, j.gpu_count AS gpus, t.id AS tunnel
+""")
+print(res.data)  # Llama-4 400B MoE pretrain, 65,536 GPUs, on tun_iad_dub_pri
+```
+
+`python -m scripts.build_snapshot` (from `backend/`) rebuilds the snapshot from `data/graph/topology.json`.
+Delete `data/snapshot/` and the app builds the store from that file instead (about 20 s).
 
 <details><summary>Manual steps</summary>
 
@@ -50,7 +89,7 @@ cd backend
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                # optional: add a model key, see below
-uvicorn app.main:app --port 8010                    # builds data/store/fabric7 on first start
+uvicorn app.main:app --port 8010                    # copies data/snapshot/fabric7 into data/store on first start
 
 cd ../frontend
 npm ci && npm run build && npm start                # http://localhost:3000
@@ -80,9 +119,9 @@ store at `data/store/fabric7`, opened in-process.
 
 **Mode: directory.** Incidents, reroutes and capacity reservations must survive a restart, so the graph is a
 persistent directory store rather than an in-memory one. A directory is also easy to copy, so Fabric7 clones it
-into sandboxes for the planet scan, the SQL proof and the stress test without touching the live graph. The store
-is not committed: the start script builds it from the committed `data/graph/topology.json` on first run (about
-20 s), and the app's store panel and **Under the hood** show its path, size, labels and indexes.
+into sandboxes for the planet scan, the SQL proof and the stress test without touching the live graph. A clean copy
+of the store is committed at `data/snapshot/fabric7`; the app copies it to `data/store/fabric7` on first start
+and works there, and the app's store panel and **Under the hood** show its path, size, labels and indexes.
 
 | Relate capability | What Fabric7 does with it | Where |
 |---|---|---|
@@ -189,7 +228,7 @@ data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store 
 
 ```bash
 cd backend
-pytest -q              # 177 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q              # 179 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
 pytest -q -m slow      # plus the full 603-cable planet scan
 ```
 
@@ -205,6 +244,20 @@ edges. The backend has no graph library besides Relate.
   [data/LICENSE-DATA.md](data/LICENSE-DATA.md)).
 - **Modelled:** the AI cluster above the cables (campuses, switches, GPUs, jobs, traffic) and each
   cable's capacity by era. It is labelled as modelled in the app.
+
+### What is real and what is modelled
+
+| Part | Source |
+|---|---|
+| 603 cables, 1,790 landing stations, which cables land where, routes | TeleGeography's public map |
+| Span latency | Computed from each route's length at the speed of light in fibre (4.897 µs/km) |
+| Shared trenches (risk groups) | Derived: cables landing on the same shallow shelf (for example Virginia Beach) or passing a named choke point (for example Gibraltar) share one; otherwise one per cable |
+| Cable capacity | Modelled by build year (newer cables carry more) |
+| Campuses, halls, racks, switches, 75,776 GPUs, NCCL rings, jobs | Modelled as a standard leaf-spine fabric |
+| Gradient sync every 45 ms with a 12 ms jitter budget | Modelled targets for a cross-region training job |
+
+The algorithms do not depend on the modelled numbers: change them in `data/graph/topology.json` or the
+seed scripts and the same Cypher finds the impact and the detour.
 
 ## Use of AI tools
 

@@ -1,0 +1,721 @@
+{
+  "format_version": 5,
+  "next_node_id": 166264,
+  "next_rel_id": 260802,
+  "checkpoint_lsn": 35,
+  "commit_ts": 45,
+  "node_parts": [
+    {
+      "path": "nodes/0-262144-f7b4bb03fb9af9a67900c0f3d1e1b115.parquet",
+      "id_lo": 0,
+      "id_hi": 262144,
+      "rows": 166264,
+      "bytes": 2122517
+    }
+  ],
+  "rel_parts": [
+    {
+      "path": "relationships/0-262144-805e7cfb73abd43a2cebd06c1f3f5f43.parquet",
+      "id_lo": 0,
+      "id_hi": 262144,
+      "rows": 260802,
+      "bytes": 4087090
+    }
+  ],
+  "bytes_per_node": 12.765944521965066,
+  "bytes_per_rel": 15.671237183763928,
+  "codec": "parquet",
+  "indexes": [
+    {
+      "name": "borderrouter_id",
+      "label": "BorderRouter",
+      "property": "id"
+    },
+    {
+      "name": "cable_id",
+      "label": "CableSystem",
+      "property": "id"
+    },
+    {
+      "name": "cable_names",
+      "label": "CableSystem",
+      "property": "name,owners#FULLTEXT#cable_names"
+    },
+    {
+      "name": "datahall_id",
+      "label": "DataHall",
+      "property": "id"
+    },
+    {
+      "name": "gpu_id",
+      "label": "GPU",
+      "property": "id"
+    },
+    {
+      "name": "incident_fingerprint",
+      "label": "Incident",
+      "property": "fingerprint#VECTOR#incident_fingerprint"
+    },
+    {
+      "name": "incident_id",
+      "label": "Incident",
+      "property": "id"
+    },
+    {
+      "name": "incident_notes",
+      "label": "Incident",
+      "property": "summary#FULLTEXT#incident_notes"
+    },
+    {
+      "name": "job_id",
+      "label": "TrainingJob",
+      "property": "id"
+    },
+    {
+      "name": "leaf_id",
+      "label": "Leaf",
+      "property": "id"
+    },
+    {
+      "name": "nic_id",
+      "label": "NIC",
+      "property": "id"
+    },
+    {
+      "name": "rack_id",
+      "label": "Rack",
+      "property": "id"
+    },
+    {
+      "name": "ring_id",
+      "label": "NCCL_Ring",
+      "property": "id"
+    },
+    {
+      "name": "row_id",
+      "label": "Row",
+      "property": "id"
+    },
+    {
+      "name": "server_id",
+      "label": "Server",
+      "property": "id"
+    },
+    {
+      "name": "severed_cable",
+      "label": "SEVERED_SPAN",
+      "property": "cable_id#RANGE#severed_cable"
+    },
+    {
+      "name": "severed_srlg",
+      "label": "SEVERED_SPAN",
+      "property": "srlg_id#RANGE#severed_srlg"
+    },
+    {
+      "name": "span_cable",
+      "label": "OPTICAL_SPAN",
+      "property": "cable_id#RANGE#span_cable"
+    },
+    {
+      "name": "span_id",
+      "label": "OPTICAL_SPAN",
+      "property": "span_id#RANGE#span_id"
+    },
+    {
+      "name": "span_srlg",
+      "label": "OPTICAL_SPAN",
+      "property": "srlg_id#RANGE#span_srlg"
+    },
+    {
+      "name": "spine_id",
+      "label": "Spine",
+      "property": "id"
+    },
+    {
+      "name": "station_code",
+      "label": "LandingStation",
+      "property": "code"
+    },
+    {
+      "name": "station_id",
+      "label": "LandingStation",
+      "property": "id"
+    },
+    {
+      "name": "station_location",
+      "label": "LandingStation",
+      "property": "location#POINT#station_location"
+    },
+    {
+      "name": "station_names",
+      "label": "LandingStation",
+      "property": "name,country_name,code#FULLTEXT#station_names"
+    },
+    {
+      "name": "superspine_id",
+      "label": "SuperSpine",
+      "property": "id"
+    },
+    {
+      "name": "tunnel_id",
+      "label": "LogicalTunnel",
+      "property": "id"
+    }
+  ],
+  "constraints": [],
+  "theater": {
+    "databases": {
+      "neo4j": [
+        25,
+        false
+      ],
+      "system": [
+        25,
+        false
+      ],
+      "system_ontologies": [
+        25,
+        false
+      ]
+    },
+    "index_details": {
+      "borderrouter_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "BorderRouter"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "cable_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "CableSystem"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "cable_names": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "CableSystem"
+        ],
+        "properties": [
+          "name",
+          "owners"
+        ],
+        "with_properties": []
+      },
+      "datahall_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "DataHall"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "gpu_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "GPU"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "incident_fingerprint": {
+        "kind": "Vector",
+        "relationship": false,
+        "labels": [
+          "Incident"
+        ],
+        "properties": [
+          "fingerprint"
+        ],
+        "with_properties": []
+      },
+      "incident_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Incident"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "incident_notes": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "Incident"
+        ],
+        "properties": [
+          "summary"
+        ],
+        "with_properties": []
+      },
+      "job_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "TrainingJob"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "leaf_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Leaf"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "nic_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "NIC"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "rack_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Rack"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "ring_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "NCCL_Ring"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "row_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Row"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "server_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Server"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "severed_cable": {
+        "kind": "Range",
+        "relationship": true,
+        "labels": [
+          "SEVERED_SPAN"
+        ],
+        "properties": [
+          "cable_id"
+        ],
+        "with_properties": []
+      },
+      "severed_srlg": {
+        "kind": "Range",
+        "relationship": true,
+        "labels": [
+          "SEVERED_SPAN"
+        ],
+        "properties": [
+          "srlg_id"
+        ],
+        "with_properties": []
+      },
+      "span_cable": {
+        "kind": "Range",
+        "relationship": true,
+        "labels": [
+          "OPTICAL_SPAN"
+        ],
+        "properties": [
+          "cable_id"
+        ],
+        "with_properties": []
+      },
+      "span_id": {
+        "kind": "Range",
+        "relationship": true,
+        "labels": [
+          "OPTICAL_SPAN"
+        ],
+        "properties": [
+          "span_id"
+        ],
+        "with_properties": []
+      },
+      "span_srlg": {
+        "kind": "Range",
+        "relationship": true,
+        "labels": [
+          "OPTICAL_SPAN"
+        ],
+        "properties": [
+          "srlg_id"
+        ],
+        "with_properties": []
+      },
+      "spine_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Spine"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "station_code": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "LandingStation"
+        ],
+        "properties": [
+          "code"
+        ],
+        "with_properties": []
+      },
+      "station_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "LandingStation"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "station_location": {
+        "kind": "Point",
+        "relationship": false,
+        "labels": [
+          "LandingStation"
+        ],
+        "properties": [
+          "location"
+        ],
+        "with_properties": []
+      },
+      "station_names": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "LandingStation"
+        ],
+        "properties": [
+          "name",
+          "country_name",
+          "code"
+        ],
+        "with_properties": []
+      },
+      "superspine_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "SuperSpine"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "tunnel_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "LogicalTunnel"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      }
+    },
+    "index_options": {
+      "borderrouter_id": {},
+      "cable_id": {},
+      "cable_names": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      },
+      "datahall_id": {},
+      "gpu_id": {},
+      "incident_fingerprint": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "vector.default_search_expansion_factor": {
+              "t": "float",
+              "v": 3.0
+            },
+            "vector.dimensions": {
+              "t": "int",
+              "v": 8
+            },
+            "vector.hnsw.ef_construction": {
+              "t": "int",
+              "v": 100
+            },
+            "vector.hnsw.m": {
+              "t": "int",
+              "v": 16
+            },
+            "vector.quantization.type": {
+              "t": "string",
+              "v": "BINARY"
+            },
+            "vector.similarity_function": {
+              "t": "string",
+              "v": "COSINE"
+            }
+          }
+        }
+      },
+      "incident_id": {},
+      "incident_notes": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      },
+      "job_id": {},
+      "leaf_id": {},
+      "nic_id": {},
+      "rack_id": {},
+      "ring_id": {},
+      "row_id": {},
+      "server_id": {},
+      "severed_cable": {},
+      "severed_srlg": {},
+      "span_cable": {},
+      "span_id": {},
+      "span_srlg": {},
+      "spine_id": {},
+      "station_code": {},
+      "station_id": {},
+      "station_location": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "spatial.cartesian-3d.max": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                }
+              ]
+            },
+            "spatial.cartesian-3d.min": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                }
+              ]
+            },
+            "spatial.cartesian.max": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                }
+              ]
+            },
+            "spatial.cartesian.min": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                },
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                }
+              ]
+            },
+            "spatial.wgs-84-3d.max": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": 180.0
+                },
+                {
+                  "t": "float",
+                  "v": 90.0
+                },
+                {
+                  "t": "float",
+                  "v": 1000000.0
+                }
+              ]
+            },
+            "spatial.wgs-84-3d.min": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": -180.0
+                },
+                {
+                  "t": "float",
+                  "v": -90.0
+                },
+                {
+                  "t": "float",
+                  "v": -1000000.0
+                }
+              ]
+            },
+            "spatial.wgs-84.max": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": 180.0
+                },
+                {
+                  "t": "float",
+                  "v": 90.0
+                }
+              ]
+            },
+            "spatial.wgs-84.min": {
+              "t": "list",
+              "v": [
+                {
+                  "t": "float",
+                  "v": -180.0
+                },
+                {
+                  "t": "float",
+                  "v": -90.0
+                }
+              ]
+            }
+          }
+        }
+      },
+      "station_names": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      },
+      "superspine_id": {},
+      "tunnel_id": {}
+    },
+    "graph_types": {},
+    "current_graph_type": {
+      "node_types": [],
+      "edge_types": [],
+      "constraints": [],
+      "drop_constraint_names": []
+    },
+    "derived_constraints": {}
+  },
+  "query_engine": "in-memory",
+  "write_engine": "local"
+}

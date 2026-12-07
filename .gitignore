@@ -21,3 +21,6 @@ data/reports/
 
 *.log
 .DS_Store
+
+# ...but the committed Relate snapshot keeps its write-ahead log
+!data/snapshot/**/*.log

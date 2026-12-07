@@ -18,6 +18,7 @@ shows both; neither number is synthesized.
 
 from __future__ import annotations
 
+import logging
 import queue
 import shutil
 import threading
@@ -292,8 +293,24 @@ def live_engine() -> Engine:
     if _live is None:
         with _lock:
             if _live is None:
-                _live = Engine(get_settings().store_path, name="live")
+                s = get_settings()
+                _seed_from_snapshot(s.store_path, s.snapshot_path)
+                _live = Engine(s.store_path, name="live")
     return _live
+
+
+def _seed_from_snapshot(store: Path, snapshot: Path) -> bool:
+    """First start: copy the committed snapshot (data/snapshot/fabric7) into place, so the store is ready at
+    once and the snapshot itself is never written to. Without a snapshot, bootstrap builds the store from
+    data/graph/topology.json instead."""
+    if (store / "manifest.json").exists() or not (snapshot / "manifest.json").exists():
+        return False
+    if store.exists() and any(store.iterdir()):
+        return False  # something is already there: leave it alone
+    store.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(snapshot, store, dirs_exist_ok=True)
+    logging.getLogger("fabric7.store").info("copied the committed store snapshot %s into %s", snapshot, store)
+    return True
 
 
 def engine() -> Engine:

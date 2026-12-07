@@ -108,6 +108,11 @@ class Settings(BaseSettings):
         return self.scratch_dir or self.data_dir / "store" / "scratch"
 
     @property
+    def snapshot_path(self) -> Path:
+        """A clean, committed Relate store: copied into place on first start instead of building one."""
+        return self.data_dir / "snapshot" / "fabric7"
+
+    @property
     def graph_dir(self) -> Path:
         return self.data_dir / "graph"
 

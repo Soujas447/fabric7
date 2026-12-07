@@ -8,7 +8,7 @@ WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 
-# The API imports the MCP tools from mcp_server/ and builds the Relate store from data/graph on first start.
+# The API imports the MCP tools from mcp_server/ and copies the Relate store from data/snapshot on first start.
 COPY backend backend
 COPY mcp_server mcp_server
 COPY data data
