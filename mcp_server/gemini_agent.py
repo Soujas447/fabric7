@@ -114,10 +114,12 @@ async def run_gemini(cable_id: str, emit: Emit, system_prompt: str) -> dict[str,
                                            f"{turn_timeout:.0f} s each") from None
                     await emit("agent.thought", {"text": f"{s.gemini_model} is slow to answer; asking again."})
                 except Exception as exc:
-                    # 429: the quota is momentarily used up; it usually frees within seconds.
-                    if "RESOURCE_EXHAUSTED" not in str(exc) or attempt == attempts:
+                    # 429: the quota is momentarily used up. 503: the model is busy. Both usually clear in seconds.
+                    limited, busy = "RESOURCE_EXHAUSTED" in str(exc), "UNAVAILABLE" in str(exc)
+                    if not (limited or busy) or attempt == attempts:
                         raise
-                    await emit("agent.thought", {"text": "Gemini is rate-limiting; waiting, then asking again."})
+                    await emit("agent.thought", {"text": "Gemini is rate-limiting; waiting, then asking again." if limited
+                                                 else "Gemini is busy right now; waiting, then asking again."})
                     await asyncio.sleep(backoff[attempt - 1])
             candidate = response.candidates[0] if response.candidates else None
             if candidate is None or candidate.content is None:

@@ -43,7 +43,7 @@ def _anthropic():
 
 
 def complete(system: str, prompt: str) -> str:
-    """The model's text answer. Retries a rate limit or a timeout, then raises with a clear message."""
+    """The model's text answer. Retries a rate limit, a busy model or a timeout, then raises with a clear message."""
     s = get_settings()
     for attempt in range(1, ATTEMPTS + 1):
         try:
@@ -58,7 +58,9 @@ def complete(system: str, prompt: str) -> str:
         except Exception as exc:
             text = f"{type(exc).__name__} {exc}"
             limited = "RESOURCE_EXHAUSTED" in text or "rate_limit" in text.lower() or "429" in text
-            if limited and attempt < ATTEMPTS:
+            # A busy model (Gemini 503 UNAVAILABLE, Claude 529 overloaded) usually answers a few seconds later.
+            busy = "UNAVAILABLE" in text or "503" in text or "overloaded" in text.lower() or "529" in text
+            if (limited or busy) and attempt < ATTEMPTS:
                 time.sleep((5, 15)[attempt - 1])
                 continue
             if "timeout" in text.lower() and attempt < ATTEMPTS:

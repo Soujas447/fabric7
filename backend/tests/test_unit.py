@@ -134,3 +134,23 @@ def test_committed_snapshot_is_a_clean_store():
     shutil.copytree(snap, copy)
     db = relate.Database(str(copy))
     assert (db.node_count(), db.relationship_count()) == (166264, 260802)
+
+
+def test_a_busy_model_is_retried(monkeypatch):
+    """Gemini's 503 'high demand' usually clears in seconds: complete() asks again instead of failing."""
+    from types import SimpleNamespace
+
+    from app.core import llm
+
+    calls = []
+
+    def generate_content(**_):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+        return SimpleNamespace(text="ok")
+
+    monkeypatch.setattr(llm, "get_settings", lambda: SimpleNamespace(provider="gemini", gemini_model="m", model_name="m"))
+    monkeypatch.setattr(llm, "_gemini", lambda: SimpleNamespace(models=SimpleNamespace(generate_content=generate_content)))
+    monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
+    assert llm.complete("system", "prompt") == "ok" and len(calls) == 2

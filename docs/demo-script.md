@@ -1,36 +1,38 @@
-# Fabric7: 2-minute demo script
+# Fabric7: the 2-minute demo
 
-Record at 1600x900 or larger, one browser tab only (every open tab shares the demo state). Keep the
-whole video under 2:00; the narration runs about 1:50, so the video ends near 1:55.
+The video opens with the problem and who has it, then shows the app solving it live. It was recorded by a
+Playwright script driving the real app at 1600x900, with a Kokoro TTS voice. Waits for the model or the
+background proof are cut, and each cut is labelled on screen with its length. The app's own timers
+("Fixed in 19.0 s", "Relate did the graph work in 1354 ms") stay visible, so no time is hidden.
 
-## Before you record
+## Before you record your own
 
 1. Run `start.ps1` (Windows) or `./start.sh` and wait for http://localhost:3000.
-2. Put `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` in `backend/.env` first. **This is required for the video:**
-   the rules say features that need a key must be shown working in the demo, and the LLM agent and Ask
-   both need one. Restart the backend after adding it.
-3. Rehearse once: cut **MAREA**, fix it, click **Reset**; then cut Dunant, fix it, click **Reset**. Both fixes
-   are stored in incident memory, so the take you record shows the **Memory** line (Dunant's own history)
-   and the **Most like** line (the MAREA outage, found by vector search).
+2. Put `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` in `backend/.env` and restart the backend. The LLM agent and
+   Ask on your own questions need it, and features that need a key must be shown working in the video.
+3. Cut **MAREA**, fix it, **Reset**; then cut **Dunant**, fix it, **Reset**. The take you record then shows
+   the **Memory** line (Dunant's own history) and the **Most like** line (the MAREA outage, by vector search).
 4. Open **Stress** and run it once (under a minute), so the result is on screen when you get there.
-5. Music, images and anything else in the video must be your own or used with permission; record your
-   own voice-over. Upload to YouTube or Vimeo as **public or unlisted** (judges must not need a login).
 
-## Script
+## Script (about 1:57)
 
-| Time | Screen and action | Say |
+| Time | Screen | Narration |
 |---|---|---|
-| 0:00-0:11 | Incident screen, globe turning. Pick **Dunant**. | "Sixty-five thousand GPUs train one model across Ashburn and Dublin, synced every 45 milliseconds over subsea cables. All of it, from the seabed to the GPU, lives in one embedded Relate graph." |
-| 0:11-0:17 | **Cut Dunant**. Point at **Most like**. | "An anchor drags through Dunant. Relate's vector index recalls the most similar past outage, and what saved it." |
-| 0:17-0:42 | Agent on **LLM**, **Restore training**. Cut the wait in the edit; point at the rows as they fill. | "The model drives four MCP tools on Relate. Who is hurt: one 11-hop Cypher pattern. Where to go: a latency search that avoids Dunant's trench, run inside a transaction that is rolled back. Then one ACID transaction reserves the spectrum and moves the traffic. Fixed in about a second." |
-| 0:42-0:50 | **Ask**: click "closest to Virginia Beach". | "Or ask in plain English. The model writes Cypher, and Relate runs it only if EXPLAIN says it is a read." |
-| 0:50-1:42 | **Stress** (already run). Hold on the headline, open each row as you name it, end on **Cascading failures** scrolling the rounds. | "But does it stay correct when operations get messy? Concurrent failures: four cables cut in the same instant, four operators racing for the same capacity. Stale telemetry: a plan whose headroom is taken, or whose detour is cut, before it lands. Relate's transaction rejects it and leaves no trace. A duplicate alarm is booked exactly once. A crash half-way through a change rolls back to the identical hash. And real network constraints: every round cuts whatever the traffic just moved onto. Seven reroutes across twenty dead cables, then it refuses rather than break the 50-millisecond budget, and reports the outage honestly. After every step, Relate audits the books: no span over-reserved, every reservation backed by a tunnel. 52 of 52 checks. It even caught a capacity leak in our own code." |
-| 1:42-1:55 | **Proof**. Read the headline. | "And on the same hash-checked snapshot, SQLite and DuckDB give up on the detour. Fabric7: self-healing AI networks, on Relate." |
+| 0:00-0:34 | Five impact cards over the live globe | Every year, 150 to 200 undersea cables are damaged, mostly by anchors and fishing gear. In 2024, a sinking ship likely cut three Red Sea cables in one day; repairs took months. Train AI across regions and those cables carry it: one job, 65,536 GPUs, two countries. One cut stalls every GPU, while the network and AI teams watch different screens. Fabric7 is for the AI infrastructure and network teams who run that training, and their agents. |
+| 0:34-0:51 | **Cut Dunant**; the cost counter and the **Memory** and **Most like** lines | One Relate graph holds 600 real cables and every switch, server and GPU above them. 65,536 GPUs stall, the cost starts counting, and Relate's vector search finds the closest past outage. |
+| 0:51-1:08 | **Restore training** with the Gemini agent; the four steps fill in | Who is hurt, in one 11-hop query. A detour that avoids the cut cable's trench and has spare capacity. A check for any single weak point. Then one transaction moves the traffic. |
+| 1:08-1:14 | **Fixed in ...**, then **Under the hood** | Relate's part took under two seconds. Every query is here, with its timing. |
+| 1:14-1:22 | **Ask**: "Which training jobs depend on cables landing at Virginia Beach?" | The model writes the query, and Relate runs it only if it is read-only. |
+| 1:22-1:44 | **Stress**: Four cuts at once, Crash mid-change, Cascading failures | Four cables cut at once, one alarm sent to two operators, a change crashed halfway: nothing booked twice or left half done. It keeps cutting wherever the traffic moves, and when no safe path is left it says so. 52 of 52 checks pass. |
+| 1:44-1:57 | **Proof** | On the same data, SQLite and DuckDB give up on the detour; Relate answers in a fraction of a second. Training back in seconds, not when the repair ship arrives. |
 
-*The planet scan is left out of the two minutes so Stress gets 50 seconds; the README covers it.*
+Sources for the opening: ICPC (150-200 faults a year, mostly fishing and anchors); press reports on the
+February 2024 Red Sea cuts (AAE-1, Seacom, EIG; the dragged anchor of the sinking Rubymar was the most likely
+cause, and the last repair finished in July 2024). Links are in the README's "Why it matters".
 
 ## If something goes wrong on camera
 
 - **The screen is stuck in a past state:** click Reset.
-- **The model is slow:** a run takes 20 to 60 s. Speed it up in the edit, or pick Playbook.
+- **The model is slow or busy:** a run takes 20 to 60 s, and a busy model is retried. Cut the wait and say
+  so on screen, or pick Playbook.
 - **The numbers differ from this script:** they are measured live and vary by machine. Say what the screen shows.

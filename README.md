@@ -1,12 +1,53 @@
 # Fabric7
 
-**Cross-layer restoration for AI supercomputers, on one embedded Relate graph.**
+**When an undersea cable breaks, Fabric7 gets a cross-region AI training job running again in seconds,
+not after the repair ship arrives. Every step runs on one embedded Relate graph, from the seabed up to
+the GPU.**
 
-A training job spans 65,536 GPUs in Ashburn and Dublin and syncs gradients every 45 ms over subsea
-cables. When an anchor drags through one of those cables, every GPU stalls. Fabric7 keeps the whole
-stack in one graph: TeleGeography's real cable map at Layer 1, and the switches, servers, NICs, GPUs,
-NCCL rings and jobs above it at Layer 7. An agent then answers four questions over MCP and fixes the
-outage in about a second:
+[2-minute video](https://youtu.be/kLghT_n9dkA) · [run it in one command](#run-it) · [no key needed for the tour](#a-three-minute-tour-no-key-needed)
+
+| | |
+|---|---|
+| **Problem** | A cable cut freezes every GPU in a synchronous training job, and the team that sees the cable alarm is not the team that sees the frozen job. |
+| **What Fabric7 does** | It finds who is hurt, picks a detour that avoids the cut's shared trench and fits the latency budget, checks that the detour survives one more failure, then moves the traffic in one ACID transaction. |
+| **Result** | Relate's share of a fix is about 1.5 s. On the same snapshot, Relate finds the detour in under 0.4 s; SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
+| **Who uses it** | AI infrastructure and network operations teams, SREs, capacity planners, and the AI agents they run (six MCP tools). |
+
+## Why it matters
+
+**Cables break all the time.** The International Cable Protection Committee counts roughly
+[150 to 200 submarine cable faults a year](https://www.iscpc.org/news/media-enquiries/), mostly from
+fishing gear and ships' anchors. On 24 February 2024 three Red Sea cables (AAE-1, Seacom and EIG) were cut
+on the same day; the [most likely cause](https://www.datacenterknowledge.com/outages/houthi-sunk-ship-seen-as-likely-cause-of-severed-red-sea-cables)
+was the dragged anchor of a sinking ship, and [the last repair finished in July](https://www.datacenterdynamics.com/en/news/subsea-cable-repairs-in-houthi-controlled-waters-in-the-red-sea-completed/).
+A repair takes days to months, so the traffic has to move around the break in the meantime.
+
+**Training is starting to ride on those cables.** The largest runs already span several data centres,
+and cross-region training puts gradient traffic on long-haul and subsea links. Synchronous training
+waits for its slowest link: when one link dies, every GPU in the job stops. Fabric7's modelled job is
+65,536 GPUs in Ashburn and Dublin, syncing every 45 ms. Its stall cost is deliberately low, $18,420 an
+hour (about $0.28 per GPU-hour); at $2 per GPU-hour the same stall would cost about $131,000 an hour.
+
+**The data that would fix it is split.** The network team sees a cable alarm. The ML team sees a frozen
+job. Nobody's tool knows which NCCL ring rides which tunnel over which cable through which trench.
+Fabric7 keeps all of it in one graph, so "which jobs did this cut stall, and where can they go" is one
+query, not a phone call between two teams.
+
+## Who it is for
+
+| Who | What they get from Fabric7 |
+|---|---|
+| **AI infrastructure and ML platform teams** running multi-site training | The moment a cable fails: which jobs, rings, racks and GPUs stall, what it costs per hour, and a restore in seconds. |
+| **Network operations (NOC)** for long-haul and subsea capacity | A detour that avoids the cut's shared trench, has headroom on every span, fits the jitter budget and survives one more failure, applied atomically or not at all. |
+| **SREs and incident commanders** | Incident memory: has this cable failed before, what fixed it, which past outage on *another* cable looks most like this one (vector search), and median and p90 time to restore. |
+| **Capacity and resilience planners** | The planet scan: every one of 603 cables cut once, ranked by stranded stations, lost Atlantic capacity and frozen GPUs. |
+| **Anyone with a question** | Ask the graph in plain English; the model writes Cypher, and Relate runs it only if it is read-only. |
+| **AI agents** | Six MCP tools over HTTP: `claude mcp add --transport http fabric7 http://localhost:8010/mcp`. |
+
+## How it works
+
+TeleGeography's real cable map is Layer 1; the switches, servers, NICs, GPUs, NCCL rings and jobs above
+it are Layer 7. They live in one Relate store, and an agent answers four questions over MCP:
 
 1. **Who is hurt?** One 11-hop Cypher pattern from the landing station to the GPU and its job.
 2. **Where is a safe detour?** A latency search written in Cypher that excludes the cut cable's
@@ -59,7 +100,9 @@ nothing is exposed to your network.
 4. **Proof**: press **Prove it on this cut** for the same questions in Relate, SQLite and DuckDB on one
    hash-checked snapshot.
 5. **Planet scan**: press **Run the planet scan** to cut all 603 cables one at a time in rolled-back
-   transactions. **Ask** needs a model key.
+   transactions.
+6. **Ask**: click an example question. Without a key, the examples run hand-written Cypher through the
+   same read-only check; your own questions need a model key.
 
 ### Look at the graph without starting the app
 
@@ -101,7 +144,8 @@ Containers: `docker compose up --build`. The store lives in a named volume.
 ### Model keys (bring your own)
 
 The Playbook agent, cable cuts, the planet scan and the proof need **no key**. A key turns on the
-**LLM agent**, where the model chooses the MCP tools itself, and **Ask the graph** (text to Cypher). Put
+**LLM agent**, where the model chooses the MCP tools itself, and **Ask the graph** for your own questions
+(text to Cypher; the example questions work without one). A busy or rate-limited model is retried. Put
 **one** key in `backend/.env`; never commit that file.
 
 | Provider | Variable in `backend/.env` | Default model | Override |
@@ -228,7 +272,7 @@ data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store 
 
 ```bash
 cd backend
-pytest -q              # 179 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q              # 181 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
 pytest -q -m slow      # plus the full 603-cable planet scan
 ```
 
