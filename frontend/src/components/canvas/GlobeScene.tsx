@@ -23,10 +23,14 @@ function CameraDirector({ controls }: { controls: React.RefObject<OrbitControlsI
   const detour = useMeshStore((s) => s.detour);
   const stations = useMeshStore((s) => s.stations);
   const mode = useMeshStore((s) => s.mode);
+  const replaying = useMeshStore((s) => !!s.replay.result);
   const target = useRef<THREE.Vector3 | null>(null);
 
   useEffect(() => {
-    if (mode === "scan") {
+    if (mode === "scan" && replaying) {
+      // The Red Sea, between Mumbai and Marseille.
+      target.current = lonLatToVec3(40, 22, 1).multiplyScalar(2.75);
+    } else if (mode === "scan") {
       target.current = lonLatToVec3(10, 22, 1).multiplyScalar(3.35);
     } else if (mode !== "incident") {
       target.current = lonLatToVec3(HOME.lon, HOME.lat, 1).multiplyScalar(HOME.dist);
@@ -44,7 +48,7 @@ function CameraDirector({ controls }: { controls: React.RefObject<OrbitControlsI
     } else {
       target.current = lonLatToVec3(HOME.lon, HOME.lat, 1).multiplyScalar(HOME.dist);
     }
-  }, [incident?.incident_id, incident?.fault_coordinate, detour, stations, mode]);
+  }, [incident?.incident_id, incident?.fault_coordinate, detour, stations, mode, replaying]);
 
   useFrame((_, dt) => {
     const goal = target.current;

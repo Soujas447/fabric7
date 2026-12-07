@@ -521,3 +521,18 @@ def scan_latest() -> dict[str, Any]:
     from app.services.resilience_scan import summary_from_graph
 
     return {"summary": summary_from_graph()}
+
+
+@router.post("/replay/red-sea")
+async def replay_red_sea() -> dict[str, Any]:
+    """Replay the Red Sea cuts of 24 Feb 2024 on the real cable map, in a rolled-back transaction."""
+    from app.services.replay import replay
+
+    return await asyncio.to_thread(replay)
+
+
+@router.get("/replay/red-sea")
+def replay_red_sea_last() -> dict[str, Any]:
+    from app.services.replay import last
+
+    return {"replay": last()}

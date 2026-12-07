@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { leadX, type StressRound, type StressScenario } from "@/lib/types";
+import { leadX, type Replay, type StressRound, type StressScenario } from "@/lib/types";
 import { engineBase, useMeshStore, type ScanCard } from "@/store/useMeshStore";
 import CablePicker from "./CablePicker";
 
@@ -88,6 +88,80 @@ function Sandboxes({ n }: { n: number }) {
   );
 }
 
+/** Replay a real event on the real map: the Red Sea cuts of 24 Feb 2024. */
+function ReplayLink() {
+  const st = useMeshStore();
+  const run = async () => {
+    st.set({ replay: { running: true, result: null } });
+    try {
+      st.set({ replay: { running: false, result: await api.replayRedSea() } });
+    } catch (e) {
+      st.set({ notice: (e as Error).message, replay: { running: false, result: null } });
+    }
+  };
+  return (
+    <button type="button" onClick={run} disabled={st.replay.running}
+      className="mt-6 block font-mono text-label uppercase text-route transition-colors hover:text-ink disabled:opacity-50">
+      {st.replay.running ? "Replaying the Red Sea cuts …" : "Replay a real event: the Red Sea cuts, 24 Feb 2024 →"}
+    </button>
+  );
+}
+
+function ReplayPanel({ r }: { r: Replay }) {
+  const st = useMeshStore();
+  const name = (id: string) => st.catalog.find((c) => c.id === id)?.name ?? id;
+  const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const city = (n: string) => n.split(",")[0];
+  return (
+    <Shell wide>
+      <Kicker>02 / Planet scan · a real event, replayed</Kicker>
+      <H1>
+        Red Sea, 24 Feb 2024
+        <br />
+        <span className="text-ink-3">three cables, one day</span>
+      </H1>
+      <Lead>
+        {list(r.cables.map((c) => c.name.match(/\(([^)]+)\)$/)?.[1] ?? c.name))} were cut together, most likely by a sinking ship&rsquo;s
+        dragged anchor; the last repair took until July. Fabric7 cuts the same three on TeleGeography&rsquo;s map in one
+        Relate transaction, measures, and rolls back.
+      </Lead>
+      <div className="mt-6 max-w-[580px]">
+        {r.routes.map((x) => (
+          <div key={x.from + x.to} className="border-t border-rule py-2.5">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="font-sans text-[15px] text-ink">{city(x.from_name)} → {city(x.to_name)}</span>
+              <span className="num shrink-0 font-mono text-[12px] text-ink-2">
+                {x.before?.ms.toFixed(1)} → {x.after ? x.after.ms.toFixed(1) : "no route"} ms
+                {x.delta_ms !== null ? <span className="text-route"> (+{x.delta_ms.toFixed(1)})</span> : null}
+              </span>
+            </div>
+            {x.after ? (
+              <div className="mt-0.5 font-sans text-[12px] text-ink-3">now via {list(x.after.cables.slice(0, 3).map(name))}{x.after.cables.length > 3 ? " …" : ""}</div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 max-w-[580px] font-sans text-[14px] leading-[22px] text-ink-2">
+        The map routes around it, a few milliseconds slower, as it did in 2024.
+        {r.stranded.length ? <> Cut off with no route left: <span className="text-[#FF4F2A]">{list(r.stranded.map((x) => city(x.name)))}</span>.</> : null}
+        {r.strait.detour_cables_in_group.length ? (
+          <> But the detours lean on {list(r.strait.detour_cables_in_group.map((c) => c.name))}, in the same Bab-el-Mandeb
+            risk group as {r.strait.cables_in_group} cables: a second anchor there would hit the detours too.</>
+        ) : null}
+      </p>
+      <Meta items={[
+        ["Spans cut", r.spans_cut],
+        ["Landing points", r.landing_points],
+        ["Relate", `${(r.engine_ms / 1000).toFixed(1)} s, rolled back`],
+      ]} />
+      <button type="button" onClick={() => st.set({ replay: { running: false, result: null } })}
+        className="mt-6 font-mono text-label uppercase text-ink-3 transition-colors hover:text-ink">
+        ← Back to the planet scan
+      </button>
+    </Shell>
+  );
+}
+
 export function ScanPanel() {
   const st = useMeshStore();
   const { scan } = st;
@@ -104,6 +178,8 @@ export function ScanPanel() {
     }
   };
   const pick = (c: ScanCard) => st.set({ selectedCable: c.id, mode: "incident" });
+
+  if (st.replay.result) return <ReplayPanel r={st.replay.result} />;
 
   if (scan.running) {
     return (
@@ -143,6 +219,7 @@ export function ScanPanel() {
           <button type="button" onClick={start} className="mt-5 font-mono text-label uppercase text-ink-3 transition-colors hover:text-ink">
             Run again →
           </button>
+          <ReplayLink />
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[50vh] bg-gradient-to-t from-ground via-ground/95 to-transparent" />
         <div className="chapter-in-late absolute bottom-[clamp(64px,9vh,96px)] left-[64px] right-[64px] z-20 grid grid-cols-3 gap-12">
@@ -182,6 +259,7 @@ export function ScanPanel() {
         transaction that measures the damage and rolls back.
       </Lead>
       <Action onClick={start}>Run the planet scan</Action>
+      <ReplayLink />
     </Shell>
   );
 }

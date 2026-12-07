@@ -135,12 +135,18 @@ function useLabels(): Placed[] {
   const detour = useMeshStore((s) => s.detour);
   const mode = useMeshStore((s) => s.mode);
   const askStations = useMeshStore((s) => s.askState.result?.highlight?.stations);
+  const replay = useMeshStore((s) => s.replay.result);
   const byCode = useMemo(() => new Map(stations.map((s) => [s.code, s])), [stations]);
   return useMemo(() => {
     const wanted = new Map<string, Tone>();
     if (mode === "ask") for (const code of (askStations ?? []).slice(0, 10)) wanted.set(code, "amber");
-    if (mode === "scan") return [];
-    for (const st of stations) if (st.kind === "DC_GATEWAY" && !wanted.has(st.code)) wanted.set(st.code, "silica");
+    if (mode === "scan" && replay) {
+      // A replayed event: the headline route ends in amber, stranded stations in red.
+      for (const r of replay.routes.slice(0, 1)) for (const code of [r.from, r.to]) wanted.set(code, "amber");
+      for (const st of replay.stranded) wanted.set(st.code, "fault");
+    } else if (mode === "scan") return [];
+    if (!(mode === "scan" && replay))
+      for (const st of stations) if (st.kind === "DC_GATEWAY" && !wanted.has(st.code)) wanted.set(st.code, "silica");
     for (const hop of mode === "incident" ? (detour?.hops ?? []) : []) {
       if (hop.medium !== "SUBSEA") continue;
       if (!wanted.has(hop.from)) wanted.set(hop.from, "amber");
@@ -159,7 +165,7 @@ function useLabels(): Placed[] {
       if (placement >= 0) placed.push({ station, tone, placement });
     }
     return placed;
-  }, [stations, detour, byCode, mode, askStations]);
+  }, [stations, detour, byCode, mode, askStations, replay]);
 }
 
 export default function LandingPins() {

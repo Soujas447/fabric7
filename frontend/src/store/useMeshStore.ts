@@ -130,6 +130,7 @@ type MeshState = {
   engineBase: EngineBase | null;
   scan: { running: boolean; done: number; total: number; elapsedMs: number; heat: Record<string, number>; summary: ScanSummary | null; workers?: number };
   askState: { loading: boolean; result: AskResult | null; error: string | null };
+  replay: { running: boolean; result: import("@/lib/types").Replay | null };
 
   // presentation
   drawerOpen: boolean;
@@ -178,6 +179,7 @@ export const useMeshStore = create<MeshState>((set, get) => ({
   engineBase: null,
   scan: { running: false, done: 0, total: 0, elapsedMs: 0, heat: {}, summary: null },
   askState: { loading: false, result: null, error: null },
+  replay: { running: false, result: null },
 
   drawerOpen: false,
   selectedTrace: null,

@@ -84,7 +84,16 @@ export default function CableSplines() {
   const tunnels = useMeshStore((s) => s.tunnels);
   const clockOffset = useMeshStore((s) => s.clockOffset);
   const mode = useMeshStore((s) => s.mode);
-  const heatMap = useMeshStore((s) => s.scan.heat);
+  const scanHeat = useMeshStore((s) => s.scan.heat);
+  const replay = useMeshStore((s) => s.replay.result);
+  // A replayed event takes over the scan's heat layer: the cut cables in red, the detours lit.
+  const heatMap = useMemo(() => {
+    if (!replay) return scanHeat;
+    const h: Record<string, number> = {};
+    for (const c of replay.detour_cables) h[c] = 0.45;
+    for (const c of replay.cables) h[c.id] = 1;
+    return h;
+  }, [replay, scanHeat]);
   const askHighlight = useMeshStore((s) => s.askState.result?.highlight?.cables);
 
   const index = useMemo(() => new Map(cables.map((c, i) => [c.id, i])), [cables]);

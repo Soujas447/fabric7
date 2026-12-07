@@ -267,3 +267,22 @@ def test_ask_without_a_key_runs_the_examples_and_refuses_free_questions(client, 
         assert body["rows"] or "incidents" in question, question  # a fresh store holds no past incidents
     r = client.post("/api/ask", json={"question": "Which cable carries the most traffic?"})
     assert r.status_code == 503 and "model key" in r.json()["detail"]
+
+
+def test_red_sea_replay_measures_the_real_event_and_writes_nothing(client):
+    """24 Feb 2024: AAE-1, Seacom and EIG cut together on the real map, in a rolled-back transaction."""
+    spans = lambda: run("MATCH ()-[r:OPTICAL_SPAN]->() RETURN count(r) AS n", track=False).rows[0]["n"]
+    before = spans()
+    r = client.post("/api/replay/red-sea")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert spans() == before and body["written"] is False
+    assert {c["id"] for c in body["cables"]} == {"asia-africa-europe-1-aae-1", "europe-india-gateway-eig",
+                                                 "seacomtata-tgn-eurasia"}
+    assert body["spans_cut"] > 0 and body["landing_points"] > 10
+    for route in body["routes"]:
+        assert route["used_cut_cables"], route  # each pair really rode the cut cables
+        assert route["after"] and route["delta_ms"] > 0  # the map routes around it, a little slower
+        assert not set(route["after"]["cables"]) & {c["id"] for c in body["cables"]}
+    assert body["strait"]["cables_in_group"] > len(body["cables"])
+    assert client.get("/api/replay/red-sea").json()["replay"]["spans_cut"] == body["spans_cut"]

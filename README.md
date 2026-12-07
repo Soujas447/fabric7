@@ -4,13 +4,13 @@
 not after the repair ship arrives. Every step runs on one embedded Relate graph, from the seabed up to
 the GPU.**
 
-[2-minute video](https://youtu.be/gPQ6vGTeX0Q) · [run it in one command](#run-it) · [no key needed for the tour](#a-three-minute-tour-no-key-needed)
+[2-minute video](https://youtu.be/fsJ3yLfMKhE) · [run it in one command](#run-it) · [no key needed for the tour](#a-three-minute-tour-no-key-needed)
 
 | | |
 |---|---|
 | **Problem** | A cable cut freezes every GPU in a synchronous training job, and the team that sees the cable alarm is not the team that sees the frozen job. |
 | **What Fabric7 does** | It finds who is hurt, picks a detour that avoids the cut's shared trench and fits the latency budget, checks that the detour survives one more failure, then moves the traffic in one ACID transaction. |
-| **Result** | The no-key Playbook agent restores training about 1.5 s after the cut; the Gemini agent takes 20 to 30 s, mostly model thinking. On the same snapshot, Relate finds the detour in well under a second (0.3 to 0.7 s across our runs); SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
+| **Result** | The no-key Playbook agent restores training about 1.5 s after the cut; the Gemini agent takes 20 to 35 s, mostly model thinking. On the same snapshot, Relate finds the detour in well under a second (0.3 to 0.7 s across our runs); SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
 | **Who uses it** | AI infrastructure and network operations teams, SREs, capacity planners, and the AI agents they run (six MCP tools). |
 
 ![The problem, what Fabric7 does about it, the measured results and who it is for](docs/impact.jpg)
@@ -34,6 +34,27 @@ hour (about $0.28 per GPU-hour); at $2 per GPU-hour the same stall would cost ab
 job. Nobody's tool knows which NCCL ring rides which tunnel over which cable through which trench.
 Fabric7 keeps all of it in one graph, so "which jobs did this cut stall, and where can they go" is one
 query, not a phone call between two teams.
+
+### A real event, replayed on the real map
+
+The modelled GPU cluster is not needed to see the problem. On the **Planet scan** screen, **Replay a real
+event** cuts the three cables that failed in the Red Sea on 24 February 2024 (AAE-1, SEACOM and EIG) on
+TeleGeography's map, in one Relate transaction that is measured and rolled back (2 to 3 s, nothing
+written; `POST /api/replay/red-sea`). What the real map says:
+
+| Measured | Result |
+|---|---|
+| Cut | 74 spans, 31 landing points |
+| Mumbai → Marseille | 45.3 → 48.8 ms (+3.5 ms), now via SeaMeWe-4 and Hawk |
+| Sihanoukville → Marseille | 69.3 → 73.7 ms (+4.4 ms) |
+| Mumbai → Bude (UK) | 58.6 → 62.1 ms (+3.5 ms) |
+| Cut off with no route left | Gibraltar (its only cable in the map is EIG) |
+| Where the detours run | SeaMeWe-4, PEACE and 2Africa: the same Bab-el-Mandeb risk group as 13 cables |
+
+The internet routed around the cut, a few milliseconds slower, as it did in 2024. The finding that matters
+is the last row: the detours squeeze through the same strait, so a second anchor there would hit them too.
+That is the question Fabric7 answers for every cut: not only "is there a route" but "does it share the
+risk that just failed".
 
 ## Who it is for
 
@@ -215,7 +236,8 @@ It is reachable three ways:
 - **Incident**: pick any of the 603 cables, cut it, and let the agent restore it. The globe shows the
   dark cable and the new route; the panel shows the 11-hop pattern.
 - **Planet scan**: every cable on Earth fails once, ranked three ways: by stranded stations, by lost
-  Atlantic capacity and by frozen GPUs.
+  Atlantic capacity and by frozen GPUs. **Replay a real event** re-runs the Red Sea cuts of 24 February
+  2024 (see "A real event, replayed" above).
 - **Ask**: plain-English questions become read-only Cypher, and the answers light up the globe.
 - **Proof**: Fabric7 clones the store, cuts the chosen cable, and answers the agent's two questions in
   Relate, SQLite and DuckDB on the same snapshot. All three copies are SHA-256 checked as identical
@@ -274,7 +296,7 @@ data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store 
 
 ```bash
 cd backend
-pytest -q              # 181 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q              # 182 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
 pytest -q -m slow      # plus the full 603-cable planet scan
 ```
 

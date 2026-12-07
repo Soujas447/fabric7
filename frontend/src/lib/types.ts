@@ -241,6 +241,27 @@ export function vsSql(r: LiveProof): { x: number; lower: boolean } {
 }
 
 /* The headline multiple. A lower bound (SQL hit its time limit) rounds down, so "over 11x" never means 11.5. */
+/** A real cable event replayed on the real map, measured inside a rolled-back Relate transaction. */
+export type ReplayRoute = {
+  from: string; to: string; from_name: string; to_name: string;
+  before: { ms: number; cables: string[]; hops: string[] } | null;
+  after: { ms: number; cables: string[]; hops: string[] } | null;
+  delta_ms: number | null; used_cut_cables: boolean; after_in_strait: string[];
+};
+export type Replay = {
+  event: { id: string; title: string; summary: string; sources: string[] };
+  cables: { id: string; name: string }[];
+  spans_cut: number;
+  landing_points: number;
+  stranded: { code: string; name: string; country: string }[];
+  routes: ReplayRoute[];
+  strait: { risk_group: string; cables_in_group: number; detour_cables_in_group: { id: string; name: string }[] };
+  detour_cables: string[];
+  engine_ms: number;
+  wall_ms: number;
+  written: boolean;
+};
+
 export function leadX(r: LiveProof): { n: number; lower: boolean } {
   const { x, lower } = vsSql(r);
   return { n: lower ? Math.floor(x) : Math.round(x), lower };

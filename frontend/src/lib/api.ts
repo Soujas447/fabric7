@@ -1,4 +1,4 @@
-import type { CableMeta, FaultCable, Health, LiveProof, MemoryResult, Snapshot, StoreInfo, StressReport, Tunnel } from "./types";
+import type { CableMeta, FaultCable, Health, LiveProof, MemoryResult, Replay, Snapshot, StoreInfo, StressReport, Tunnel } from "./types";
 
 // An empty NEXT_PUBLIC_API_URL means the API is served from the page's own address (behind a proxy).
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
@@ -49,6 +49,7 @@ export const api = {
   stress: () =>
     request<{ running: boolean; stage: string | null; error: string | null; report: StressReport | null }>("/api/stress"),
   runStress: () => request<{ accepted: boolean }>("/api/stress", { method: "POST" }),
+  replayRedSea: () => request<Replay>("/api/replay/red-sea", { method: "POST" }),
 };
 
 export function wsUrl() {
