@@ -13,6 +13,8 @@ the GPU.**
 | **Result** | The no-key Playbook agent restores training about 1.5 s after the cut; the Gemini agent takes 20 to 30 s, mostly model thinking. On the same snapshot, Relate finds the detour in well under a second (0.3 to 0.7 s across our runs); SQLite and DuckDB give up at their 10 s limit. 52 of 52 correctness checks hold under stress. |
 | **Who uses it** | AI infrastructure and network operations teams, SREs, capacity planners, and the AI agents they run (six MCP tools). |
 
+![The problem, what Fabric7 does about it, the measured results and who it is for](docs/impact.jpg)
+
 ## Why it matters
 
 **Cables break all the time.** The International Cable Protection Committee counts roughly
