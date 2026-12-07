@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { vsSql, type StressRound, type StressScenario } from "@/lib/types";
+import { leadX, type StressRound, type StressScenario } from "@/lib/types";
 import { engineBase, useMeshStore, type ScanCard } from "@/store/useMeshStore";
 import CablePicker from "./CablePicker";
 
@@ -422,7 +422,7 @@ export function ProofPanel() {
   const e = r.engines;
   const q = r.questions;
   const imp = q.hurt.answer.relate;
-  const { x: lead, lower } = vsSql(r);
+  const { n: lead, lower } = leadX(r);
   const hurtRows: Row[] = [
     { k: "Relate", ms: e.relate.hurt_ms, hero: true },
     { k: "SQLite", ms: e.sqlite.hurt_ms, timeout: e.sqlite.hurt_timed_out, agree: q.hurt.agree.sqlite },
@@ -439,7 +439,7 @@ export function ProofPanel() {
     <Shell wide>
       <Kicker>04 / Proof · {r.cable_name} cut</Kicker>
       <H1>
-        {lower ? "Over " : ""}{Math.round(lead).toLocaleString()}x faster
+        {lower ? "Over " : ""}{lead.toLocaleString()}x faster
         <br />
         <span className="text-ink-3">than SQLite or DuckDB on this cut</span>
       </H1>
@@ -454,7 +454,9 @@ export function ProofPanel() {
           rows={detourRows}
           answer={route != null ? `${q.detour.inputs.src} to ${q.detour.inputs.dst}, ${route.toFixed(1)} ms, ${q.detour.answer.hops} hops` : "No route in budget"}
           note={e.sqlite.detour_timed_out && hinted != null
-            ? `SQLite cannot know the best route is ${e.sqlite.detour_hinted_hops} hops deep. Told that, it takes ${fmt(hinted)}.`
+            ? e.sqlite.detour_hinted_timed_out
+              ? `SQLite cannot know the best route is ${e.sqlite.detour_hinted_hops} hops deep. Even told that, it gives up at the limit.`
+              : `SQLite cannot know the best route is ${e.sqlite.detour_hinted_hops} hops deep. Told that, it takes ${fmt(hinted)}.`
             : undefined}
         />
       </div>

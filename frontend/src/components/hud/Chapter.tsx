@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { Snapshot } from "@/lib/types";
-import { vsSql as sqlLead, type Precedent } from "@/lib/types";
+import { leadX, type Precedent } from "@/lib/types";
 import { useMeshStore } from "@/store/useMeshStore";
 import { TOOL_ORDER, placeName, useStory, type Story } from "@/store/useStory";
 import CablePicker, { CableCard } from "./CablePicker";
@@ -427,10 +427,12 @@ export default function Chapter() {
     const crossing = result.detour?.hops.find((h) => h.medium === "SUBSEA");
     const delta = result.latency_delta_ms ?? 0;
     // This very cut, measured live in Relate, SQLite and DuckDB (see Proof).
-    const live = st.proof.report?.cable_id === inc?.cable_id ? st.proof.report : null;
+    // Only a report measured for this incident: an older cut of the same cable would show stale numbers.
+    const rep = st.proof.report;
+    const live = rep && inc && rep.cable_id === inc.cable_id && Date.parse(rep.generated_at) / 1000 >= inc.started_at ? rep : null;
     const measuring = !live && st.proof.running && st.proof.cableId === inc?.cable_id;
     const vsSql: [string, string] = live
-      ? [`${sqlLead(live).lower ? ">" : ""}${Math.round(sqlLead(live).x).toLocaleString()}x`, "faster than SQL, this cut"]
+      ? [`${leadX(live).lower ? ">" : ""}${leadX(live).n.toLocaleString()}x`, "faster than SQL, this cut"]
       : measuring
         ? ["—", "vs SQL, measuring now"]
         : [String(s.steps.length), s.steps.length === 1 ? "agent tool run" : "agent tools run"];

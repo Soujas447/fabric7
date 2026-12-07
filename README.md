@@ -78,6 +78,12 @@ The provider follows whichever key is present. If you set both, choose one with
 Relate is the only datastore. A fresh store holds 166,264 nodes and 260,802 relationships in a 7 MB directory
 store at `data/store/fabric7`, opened in-process.
 
+**Mode: directory.** Incidents, reroutes and capacity reservations must survive a restart, so the graph is a
+persistent directory store rather than an in-memory one. A directory is also easy to copy, so Fabric7 clones it
+into sandboxes for the planet scan, the SQL proof and the stress test without touching the live graph. The store
+is not committed: the start script builds it from the committed `data/graph/topology.json` on first run (about
+20 s), and the app's store panel and **Under the hood** show its path, size, labels and indexes.
+
 | Relate capability | What Fabric7 does with it | Where |
 |---|---|---|
 | **Embedded store, one writer** | One engine thread owns the `relate.Database`; every caller queues work to it, so there is never a lock clash. | [backend/app/core/database.py](backend/app/core/database.py) |
@@ -183,7 +189,7 @@ data/         TeleGeography data (CC BY-NC-SA 3.0), derived topology; the store 
 
 ```bash
 cd backend
-pytest -q              # 176 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
+pytest -q              # 177 tests: API end to end, scenarios, stress, MCP, read-only gate, and Cypher algorithms against textbook Dijkstra and BFS
 pytest -q -m slow      # plus the full 603-cable planet scan
 ```
 

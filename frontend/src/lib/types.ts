@@ -221,7 +221,7 @@ export type LiveProof = {
     relate: { hurt_ms: number; detour_ms: number; total_ms: number; hurt_engine_ms: number; detour_engine_ms: number };
     sqlite: {
       hurt_ms: number; detour_ms: number; total_ms: number; timed_out: boolean; hurt_timed_out: boolean;
-      detour_timed_out: boolean; detour_hinted_ms: number | null; detour_hinted_hops: number | null;
+      detour_timed_out: boolean; detour_hinted_ms: number | null; detour_hinted_hops: number | null; detour_hinted_timed_out?: boolean;
     };
     duckdb: { hurt_ms: number; detour_ms: number; total_ms: number; timed_out: boolean; hurt_timed_out: boolean; detour_timed_out: boolean };
   };
@@ -238,6 +238,12 @@ export function vsSql(r: LiveProof): { x: number; lower: boolean } {
   return sp.vs_duckdb < sp.vs_sqlite
     ? { x: sp.vs_duckdb, lower: sp.vs_duckdb_is_lower_bound }
     : { x: sp.vs_sqlite, lower: sp.vs_sqlite_is_lower_bound };
+}
+
+/* The headline multiple. A lower bound (SQL hit its time limit) rounds down, so "over 11x" never means 11.5. */
+export function leadX(r: LiveProof): { n: number; lower: boolean } {
+  const { x, lower } = vsSql(r);
+  return { n: lower ? Math.floor(x) : Math.round(x), lower };
 }
 
 /* Stress test: concurrent cuts, stale plans, a crash mid-change, a cascade, on a cloned store. */
