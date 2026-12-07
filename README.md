@@ -265,4 +265,6 @@ Fabric7 was built with help from AI coding assistants, including Claude Code. Th
 generation, refactoring, writing tests and drafting documentation. Every design decision, number and
 claim in this repository was checked by running the code: the test suite, the live proof and the
 end-to-end runs. At runtime the optional LLM agent and Ask the graph call Claude or Gemini with the
-judge's own key, as described above.
+judge's own key, as described above. The demo video's narration voice was generated with Kokoro TTS
+(Apache-2.0), and the screen recording was made by a Playwright script driving the live app; it has no
+music or third-party footage.
