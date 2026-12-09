@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Fabric7: one-command start (macOS / Linux).   ./start.sh
 # First run installs dependencies and builds the Relate store (a few minutes); later runs start in seconds.
-# Needs Python 3.10+ and Node 20+. No Docker and no database server: Relate is embedded in the backend.
+# Needs Python 3.11+ and Node 20.9+. No Docker and no database server: Relate is embedded in the backend.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PY="$ROOT/backend/.venv/bin/python"
 
 # Check the toolchain first, so a missing or old tool fails here with a clear message.
 SYS_PY=""
-for c in python3.13 python3.12 python3.11 python3.10 python3; do
-  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+for c in python3.13 python3.12 python3.11 python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
     SYS_PY="$c"; break
   fi
 done
 if [ -z "$SYS_PY" ]; then
-  echo "Fabric7 needs Python 3.10 or newer (found: $(python3 --version 2>&1 || echo none))."
+  echo "Fabric7 needs Python 3.11 or newer (found: $(python3 --version 2>&1 || echo none))."
   echo "  macOS: brew install python@3.12    Ubuntu/Debian: sudo apt install python3 python3-venv"
   exit 1
 fi
@@ -30,7 +30,11 @@ echo "Using $("$SYS_PY" --version) and Node $(node --version)"
 
 echo "1/4  Backend dependencies (Relate is the relate-db package)"
 [ -x "$PY" ] || "$SYS_PY" -m venv "$ROOT/backend/.venv"
-"$PY" -m pip install -q -r "$ROOT/backend/requirements.txt"
+# A slow link to PyPI makes pip time out mid-resolve, so give it time and retries.
+"$PY" -m pip install -q --default-timeout=60 --retries 8 -r "$ROOT/backend/requirements.txt" || {
+  echo "Installing the backend packages failed (often a slow or blocked connection to pypi.org). Run ./start.sh again."
+  exit 1
+}
 
 echo "2/4  Data"
 cd "$ROOT/backend"

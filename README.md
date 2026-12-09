@@ -94,7 +94,7 @@ latency and trench constraints respected (52 of 52 checks; [details](#stress-ope
 
 ## Run it
 
-You need Python 3.10+ and Node 20+. You do **not** need Docker or a database server: Relate is
+You need Python 3.11+ and Node 20.9+. You do **not** need Docker or a database server: Relate is
 embedded in the backend process (`pip install relate-db`).
 
 ```bash
@@ -107,7 +107,8 @@ http://localhost:3000. The graph is ready at once: the repo ships a clean Relate
 `data/snapshot/fabric7` (6 MB, 166,264 nodes, 260,802 relationships), and the first start copies it to
 `data/store/fabric7`, so the snapshot itself is never written to. The first run still takes a few minutes
 for the Python and Node packages; later runs start in seconds. Both servers listen on localhost only, so
-nothing is exposed to your network.
+nothing is exposed to your network. On a slow connection, if installing a package times out, the script
+stops and says so: run it again and it picks up where it left off.
 
 ### A three-minute tour (no key needed)
 
@@ -122,7 +123,8 @@ nothing is exposed to your network.
    was refused and why, and the invariants checked on the graph afterwards.
 4. **Proof**: press **Prove it on this cut** for the same questions in Relate, SQLite and DuckDB on one
    hash-checked snapshot.
-5. **Planet scan**: press **Run the planet scan** to cut all 603 cables one at a time in rolled-back
+5. **Planet scan**: press **Replay a real event** for the Red Sea cuts of 24 February 2024 on the real
+   map (about 2 s, rolled back). Or press **Run the planet scan** to cut all 603 cables one at a time in rolled-back
    transactions.
 6. **Ask**: click an example question. Without a key, the examples run hand-written Cypher through the
    same read-only check; your own questions need a model key.
