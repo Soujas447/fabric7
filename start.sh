@@ -30,11 +30,17 @@ echo "Using $("$SYS_PY" --version) and Node $(node --version)"
 
 echo "1/4  Backend dependencies (Relate is the relate-db package)"
 [ -x "$PY" ] || "$SYS_PY" -m venv "$ROOT/backend/.venv"
-# A slow link to PyPI makes pip time out mid-resolve, so give it time and retries.
-"$PY" -m pip install -q --default-timeout=60 --retries 8 -r "$ROOT/backend/requirements.txt" || {
+# A slow link to PyPI can stall a download midway, which pip's own retries do not cover: try the whole
+# install up to three times (finished downloads are cached), then stop with a clear message.
+ok=""
+for attempt in 1 2 3; do
+  if "$PY" -m pip install -q --default-timeout=60 --retries 8 -r "$ROOT/backend/requirements.txt"; then ok=1; break; fi
+  echo "     Package download interrupted (attempt $attempt of 3); trying again ..."
+done
+if [ -z "$ok" ]; then
   echo "Installing the backend packages failed (often a slow or blocked connection to pypi.org). Run ./start.sh again."
   exit 1
-}
+fi
 
 echo "2/4  Data"
 cd "$ROOT/backend"

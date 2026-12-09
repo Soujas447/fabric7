@@ -39,8 +39,13 @@ if (-not (Test-Path $py)) {
     & $pyExe @pyArgs -m venv (Join-Path $backend ".venv")
     & $py -m pip install -q --upgrade pip
 }
-# A slow link to PyPI makes pip time out mid-resolve, so give it time and retries, and stop on failure.
-& $py -m pip install -q --default-timeout=60 --retries 8 -r (Join-Path $backend "requirements.txt")
+# A slow link to PyPI can stall a download midway, which pip's own retries do not cover: try the whole
+# install up to three times (finished downloads are cached), then stop with a clear message.
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    & $py -m pip install -q --default-timeout=60 --retries 8 -r (Join-Path $backend "requirements.txt")
+    if ($LASTEXITCODE -eq 0) { break }
+    Write-Host "     Package download interrupted (attempt $attempt of 3); trying again ..."
+}
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Installing the backend packages failed (often a slow or blocked connection to pypi.org). Run .\start.ps1 again."
     exit 1
